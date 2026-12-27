@@ -64,6 +64,56 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
 .small{font-size:12px;color:var(--muted);line-height:1.55}
 .newsbar{display:none;background:#7f1d1d;color:#fff;padding:11px 16px;font-weight:800;text-align:center;font-size:14px}.newsbar.on{display:block}
 .scorebar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:6px}.scorebar i{display:block;height:100%;background:var(--accent)}
+/* mobile clarity: big readable setup, large touch targets, no overflow */
+@media(max-width:640px){
+ html,body{overflow-x:hidden;max-width:100%}
+ body{font-size:17px;padding-bottom:84px}
+ main{padding:10px}
+ header{padding:10px 12px}.logo{font-size:23px}.tag{font-size:12px}
+ .iconbtn{min-height:48px;padding:10px 14px;font-size:17px}
+ .cards{grid-template-columns:1fr 1fr;gap:10px}
+ .symcard{padding:15px 13px;border-radius:16px;min-width:0}
+ .sym{font-size:19px}.src{font-size:12px;line-height:1.35}
+ .price{font-size:21px;margin:12px 0 9px;overflow-wrap:anywhere}
+ .chip{font-size:13px;padding:6px 10px}
+ .row{gap:9px}
+ .pill{min-height:48px;padding:12px 16px;font-size:15px}
+ .bigbtn{min-height:58px;min-width:0;padding:15px 6px;font-size:18px}
+ canvas{height:min(68dvh,560px);min-height:430px}
+ .legend{font-size:11.5px;line-height:1.45;max-width:calc(100% - 76px);overflow-wrap:anywhere}
+ .panel{padding:15px 13px;border-radius:16px}
+ #setupPanel{padding:18px 14px}
+ .verdict{font-size:43px;line-height:1.08;padding:10px 2px;overflow-wrap:anywhere}
+ .note{font-size:16px;line-height:1.5;margin-bottom:14px}
+ .plans{grid-template-columns:1fr;gap:11px}
+ .plan{padding:16px 15px;min-width:0}
+ .plan h3{font-size:21px;margin-bottom:12px}
+ .kv{padding:8px 0;gap:12px}
+ .kv span{font-size:16px}
+ #planA .kv b{font-size:23px}
+ #planB{padding:13px 15px}
+ #planB h3{font-size:17px;margin-bottom:7px}
+ #planB .kv{padding:5px 0}
+ #planB .kv span{font-size:14px}
+ #planB .kv b{font-size:17px}
+ .why{font-size:14.5px;line-height:1.55}
+ .cta{min-height:58px;padding:16px;font-size:18px}
+ .small{font-size:13.5px;line-height:1.6}
+ label{font-size:14px;margin-top:12px}
+ input,select{min-height:52px;padding:13px;font-size:16px}
+ details{padding:15px 14px}summary{font-size:17px;min-height:28px}
+ table{font-size:15px}td,th{padding:9px 3px;overflow-wrap:anywhere}
+ nav button{min-height:62px;padding:10px 1px 8px;font-size:13px;line-height:1.35;min-width:0}
+ footer{font-size:13px}
+ .loginbox{padding:24px 20px}
+}
+@media(max-width:380px){
+ .cards{grid-template-columns:1fr 1fr;gap:8px}
+ .symcard{padding:13px 11px}.sym{font-size:17px}.price{font-size:19px}
+ .verdict{font-size:38px}
+ #planA .kv b{font-size:21px}
+ .pill{padding:12px 13px}
+}
 </style>
 </head>
 <body>
@@ -135,6 +185,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
     <button class="cta" id="takeBtn" disabled>I took this trade</button>
     <div class="row" style="margin-top:10px">
       <button class="pill" id="copyBtn">Copy Entry / SL / TP</button>
+      <button class="pill" id="waShareBtn">Share on WhatsApp</button>
       <span class="small" id="sessionInfo"></span>
     </div>
   </div>
@@ -164,6 +215,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <label>Bot Token</label><input id="tgToken" placeholder="123456:ABC..." autocomplete="off">
   <label>Chat ID</label><input id="tgChat" placeholder="123456789" autocomplete="off">
   <div class="row" style="margin-top:12px"><button class="pill" id="tgSave">Save</button><button class="pill" id="tgTest">Send test</button><span class="small" id="tgMsg"></span></div></div>
+  <div class="panel"><h3 style="margin-top:0">WhatsApp alerts</h3>
+  <p class="small">Works while this site is open in your browser. For alerts while closed, a server is needed. Number and key are saved only on this device. Use Telegram, WhatsApp, or both.</p>
+  <p class="small">Get free key: save +34 644 59 78 84, send 'I allow callmebot to send me messages' on WhatsApp, you will get your key.</p>
+  <label>WhatsApp number (with country code)</label><input id="waPhone" placeholder="923001234567" inputmode="tel" autocomplete="off">
+  <label>CallMeBot API key</label><input id="waKey" placeholder="Your API key" autocomplete="off">
+  <div class="row" style="margin-top:12px"><button class="pill" id="waSave">Save</button><button class="pill" id="waTest">Send test</button><span class="small" id="waMsg"></span></div></div>
 </section>
 <section class="page" id="page-guide">
   <div class="panel"><h3 style="margin-top:0">Guide</h3>
@@ -173,7 +230,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   5. “I took this trade” saves it in My Record on this device.<br>
   6. Replay: step through past candles one by one. EMA / RSI / VWAP buttons toggle indicators.<br>
   7. Red banner = high-impact USD news within 30 minutes. Avoid entries then.<br>
-  8. Telegram alerts (Admin page) work while this site is open.<br>
+  8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
   9. Login, Admin and records are device-local in this free static version. A server is needed to see all users across devices.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
@@ -341,7 +398,7 @@ function renderSetup(){
  $("#planB").classList.toggle("dim",true);
  const can=a.verdict.startsWith("ENTRY");
  $("#takeBtn").disabled=!can;$("#takeBtn").textContent=can?"I took this trade":"No Entry — WAIT";
- if(can&&lastVerdict&&!lastVerdict.startsWith("ENTRY"))sendTelegram(a,A);
+ if(can&&lastVerdict&&!lastVerdict.startsWith("ENTRY"))sendAlerts(a,A);
  if(alarmOn&&can&&lastVerdict&&!lastVerdict.startsWith("ENTRY")){beep();if("Notification"in window&&Notification.permission==="granted")new Notification("LevelX "+a.verdict,{body:cur.name+" entry "+fmt(A.entry)})}
  lastVerdict=a.verdict;
  const L=(n,x)=>x?`<tr><td>${n}</td><td><b>${fmt(x)}</b></td></tr>`:"";
@@ -359,6 +416,9 @@ function riskCalc(){const A=chosenPlan();if(!A)return;const bal=+$("#riskBal").v
 $("#riskBal").oninput=riskCalc;$("#riskPct").oninput=riskCalc;
 $("#copyBtn").onclick=async()=>{const A=chosenPlan();if(!A)return;const t=`${cur.name} ${A.dir>0?"LONG":"SHORT"} Entry ${fmt(A.entry)} SL ${fmt(A.sl)} TP1 ${fmt(A.tp1)} TP2 ${fmt(A.tp2)} TP3 ${fmt(A.tp3)}`;
  try{await navigator.clipboard.writeText(t);$("#copyBtn").textContent="Copied ✓"}catch(e){$("#copyBtn").textContent=t}setTimeout(()=>$("#copyBtn").textContent="Copy Entry / SL / TP",1800)};
+$("#waShareBtn").onclick=()=>{const A=chosenPlan();if(!A||!analysis)return;
+ const t=`LevelX ${analysis.verdict}\n${cur.name} ${A.dir>0?"LONG":"SHORT"} Entry ${fmt(A.entry)} SL ${fmt(A.sl)}\nTP1 ${fmt(A.tp1)} TP2 ${fmt(A.tp2)} TP3 ${fmt(A.tp3)}\nEducational tool, not financial advice.`;
+ window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank")}
 
 /* signals + record (device local) */
 function saveSignal(){if(!analysis||!analysis.verdict.startsWith("ENTRY"))return;const A=chosenPlan();
@@ -525,8 +585,20 @@ async function tgSend(text){const c=tgCfg();if(!c.token||!c.chat)throw new Error
  const r=await fetch(`https://api.telegram.org/bot${c.token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:c.chat,text})});
  if(!r.ok)throw new Error("Telegram rejected — check token/chat ID")}
 $("#tgTest").onclick=async()=>{try{await tgSend("LevelX test alert ✓");$("#tgMsg").textContent="Test sent ✓"}catch(e){$("#tgMsg").textContent=e.message}};
-function sendTelegram(a,A){const key=cur.id+a.verdict+Math.round(A.entry*100);if(key===lastTgKey)return;lastTgKey=key;
- tgSend(`LevelX ${a.verdict}\n${cur.name} Entry ${fmt(A.entry)} SL ${fmt(A.sl)}\nTP1 ${fmt(A.tp1)} TP2 ${fmt(A.tp2)} TP3 ${fmt(A.tp3)}\nEducational tool, not financial advice.`).catch(()=>{})}
+/* whatsapp via CallMeBot (while site open) */
+function waCfg(){return store("lx_wa")||{}}
+$("#waPhone").value=waCfg().phone||"";$("#waKey").value=waCfg().key||"";
+$("#waSave").onclick=()=>{const phone=$("#waPhone").value.replace(/\D/g,""),key=$("#waKey").value.trim();
+ store("lx_wa",{phone,key});$("#waPhone").value=phone;
+ $("#waMsg").textContent=phone&&key?"Saved on this device ✓":"Save number + key first"};
+async function waSend(text){const c=waCfg();if(!c.phone||!c.key)throw new Error("Save number + key first");
+ await fetch(`https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(c.phone)}&text=${encodeURIComponent(text)}&apikey=${encodeURIComponent(c.key)}`,{mode:"no-cors"})}
+$("#waTest").onclick=async()=>{try{await waSend("LevelX test alert ✓");$("#waMsg").textContent="Test request sent — check WhatsApp ✓"}catch(e){$("#waMsg").textContent=e.message}};
+/* one ENTRY = one alert per channel set (shared dedupe) */
+function sendAlerts(a,A){const key=cur.id+a.verdict+Math.round(A.entry*100);if(key===lastTgKey)return;lastTgKey=key;
+ const text=`LevelX ${a.verdict}\n${cur.name} Entry ${fmt(A.entry)} SL ${fmt(A.sl)}\nTP1 ${fmt(A.tp1)} TP2 ${fmt(A.tp2)} TP3 ${fmt(A.tp3)}\nEducational tool, not financial advice.`;
+ const tg=tgCfg();if(tg.token&&tg.chat)tgSend(text).catch(()=>{});
+ const wa=waCfg();if(wa.phone&&wa.key)waSend(text).catch(()=>{})}
 /* news warning */
 async function checkNews(){try{const list=await(await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json")).json();
  const now=Date.now();const ev=list.find(e=>e.country==="USD"&&e.impact==="High"&&Math.abs(new Date(e.date)-now)<30*60000&&new Date(e.date)-now>-15*60000);
