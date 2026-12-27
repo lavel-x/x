@@ -124,7 +124,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
     <label>Your name</label>
     <input id="loginName" placeholder="Name" autocomplete="name">
     <button class="cta" id="loginBtn">Start</button>
-    <p class="small">Saved on this device only. No password, no server.</p>
+    <p class="small">Free, no password. Your name and trade record are saved on the LevelX server.</p>
   </div>
 </div>
 
@@ -206,8 +206,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <button class="pill" id="logoutBtn" style="margin-top:12px">Change name</button></div>
 </section>
 <section class="page" id="page-admin">
-  <div class="panel"><h3 style="margin-top:0">Admin (this device only)</h3>
-  <p class="small">Honest note: this static version has no server. Admin shows users and records saved on THIS device/browser only. Cross-device user count and daily record need a backend server.</p>
+  <div class="panel"><h3 style="margin-top:0">Admin — Server record (all users)</h3>
+  <p class="small">Every user's login and entries are saved on the LevelX server. This page shows all users and their daily record.</p>
   <div id="adminStats" class="small"></div><div id="adminList"></div>
   <div class="row" style="margin-top:12px"><button class="pill" id="expJson">Export JSON</button><button class="pill" id="expCsv">Export CSV</button></div></div>
   <div class="panel"><h3 style="margin-top:0">Telegram alerts</h3>
@@ -227,11 +227,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <p class="small">1. Pick a symbol on Home.<br>2. Chart auto-draws support, resistance, FVG, order blocks and liquidity.<br>
   3. Entry is one-sided: ENTRY LONG or ENTRY SHORT. WAIT means no clean entry.<br>
   4. Drag the chart, pinch or scroll to zoom. LONG / SHORT buttons show one box clearly.<br>
-  5. “I took this trade” saves it in My Record on this device.<br>
+  5. “I took this trade” saves it in My Record and on the LevelX server.<br>
   6. Replay: step through past candles one by one. EMA / RSI / VWAP buttons toggle indicators.<br>
   7. Red banner = high-impact USD news within 30 minutes. Avoid entries then.<br>
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
-  9. Login, Admin and records are device-local in this free static version. A server is needed to see all users across devices.</p></div>
+  9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -261,15 +261,33 @@ let view={end:0,count:90,pMin:0,pMax:0}, cross=null, showVol=true, lastVerdict="
 let showEMA=true,showRSI=false,showVWAP=false,replay=null,spotGold=null,spotSilver=null,lastTgKey="";
 const fmt=(v,d)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d??cur.dec,maximumFractionDigits:d??cur.dec});
 const store=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||"null"):localStorage.setItem(k,JSON.stringify(v));
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* server record (Supabase) — all users reach owner Admin; local copy always kept */
+const SB_URL="https://tccyxltttfgwydmahjuw.supabase.co";
+const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjY3l4bHR0dGZnd3lkbWFoanV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNzQ2MjIsImV4cCI6MjExMzk1MDYyMn0.4ZKhrHu8gdVkv75xGZUGlJfQTHZDfdeQb0YmiZDh0Xk";
+let serverData=null;
+async function sbFetch(path,opts){opts=opts||{};const r=await fetch(SB_URL+"/rest/v1/"+path,{method:opts.method||"GET",
+ headers:Object.assign({apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},opts.headers||{}),body:opts.body});
+ if(!r.ok)throw new Error("server "+r.status);const t=await r.text();return t?JSON.parse(t):null}
+function sbUser(name){if(!name)return;sbFetch("lx_users?on_conflict=name",{method:"POST",
+ headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+ body:JSON.stringify({name,last_seen:new Date().toISOString()})}).catch(()=>{})}
+async function sbRecord(rec){try{const rows=await sbFetch("lx_records",{method:"POST",headers:{Prefer:"return=representation"},
+ body:JSON.stringify({user_name:rec.user||"Trader",symbol:rec.sym,side:rec.side,entry:rec.entry,sl:rec.sl,tp:rec.tp,result:rec.result})});
+ if(rows&&rows[0]&&rows[0].id!=null){const list=store("lx_record")||[];const x=list.find(y=>y.id===rec.id);
+  if(x){x.sid=rows[0].id;store("lx_record",list)}}}catch(e){}}
+function sbPatch(sid,result){if(sid==null)return;sbFetch("lx_records?id=eq."+encodeURIComponent(sid),{method:"PATCH",
+ headers:{Prefer:"return=minimal"},body:JSON.stringify({result,closed_at:new Date().toISOString()})}).catch(()=>{})}
 
 /* theme + login */
 function setTheme(t){document.documentElement.dataset.theme=t;localStorage.setItem("lx_theme",t);$("#themeBtn").textContent=t==="dark"?"☀️":"🌙";draw()}
 setTheme(localStorage.getItem("lx_theme")||"dark");
 $("#themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 function checkLogin(){const u=store("lx_user");$("#login").hidden=!!u;$("#userChip").textContent=u?u.name:""}
-$("#loginBtn").onclick=()=>{const n=$("#loginName").value.trim()||"Trader";store("lx_user",{name:n,since:Date.now()});const us=store("lx_users")||[];if(!us.find(u=>u.name===n)){us.push({name:n,since:Date.now()});store("lx_users",us)}checkLogin()};
+$("#loginBtn").onclick=()=>{const n=$("#loginName").value.trim()||"Trader";store("lx_user",{name:n,since:Date.now()});const us=store("lx_users")||[];if(!us.find(u=>u.name===n)){us.push({name:n,since:Date.now()});store("lx_users",us)}checkLogin();sbUser(n)};
 $("#logoutBtn").onclick=()=>{localStorage.removeItem("lx_user");checkLogin()};
-checkLogin();
+checkLogin();{const u=store("lx_user");if(u)sbUser(u.name)}
 
 /* navigation */
 function showPage(p){$$(".page").forEach(x=>x.classList.toggle("on",x.id==="page-"+p));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="chart"){resize();draw()}if(p==="signals")renderSignals();if(p==="record")renderRecord();if(p==="admin")renderAdmin();window.scrollTo(0,0)}
@@ -315,7 +333,7 @@ function analyze(cs,dailyCs){
    if(trend<0)why.push("trend down");if(sweptUp)why.push("liquidity taken above");if(fvgBear)why.push("bearish FVG");if(obBear)why.push("order block");if(nearRes)why.push("resistance "+nearRes.touches+"x");}
   const risk=Math.abs(entry-sl);
   const dist=Math.abs(price-entry)/atr;
-  let score=35+(trend===dir?20:0)+Math.min(20,why.length*5)+(dist<.6?20:dist<1.2?10:0);
+  let score=35+(trend===dir?20:trend===-dir?-25:0)+Math.min(20,why.length*5)+(dist<.6?20:dist<1.2?10:0);
   score=Math.max(5,Math.min(95,Math.round(score)));
   return{dir,entry,sl,tp1:entry+dir*risk,tp2:entry+dir*risk*2,tp3:entry+dir*risk*3,rr:2,score,why:why.join(" · ")||"level reaction",dist};
  }
@@ -323,7 +341,7 @@ function analyze(cs,dailyCs){
  let verdict="WAIT",note="No clean entry yet. Wait for price to reach a level.";
  const bothSwept=sweptUp&&sweptDown;
  if(bothSwept){note="Both sides swept — no clear direction. Confirm next: candle closes beyond the range, or a retest holds."}
- else if(long.dist<.55&&long.score>=60&&trend>=0){verdict="ENTRY LONG";note="Long setup at level. One-sided entry."}
+ else if(long.dist<.55&&long.score>=60&&trend>=0&&!(short.dist<.55&&short.score>long.score&&trend<=0)){verdict="ENTRY LONG";note="Long setup at level. One-sided entry."}
  else if(short.dist<.55&&short.score>=60&&trend<=0){verdict="ENTRY SHORT";note="Short setup at level. One-sided entry."}
  else if(Math.abs(e20[n-1]-e50[n-1])<atr*.08){verdict="NO TRADE";note="Sideways market. No clean setup."}
  return{price,atr,trend,e20,e50,swingsH,swingsL,res,sup,nearRes,nearSup,fvgBull,fvgBear,obBull,obBear,eqh,eql,sweptUp,sweptDown,bothSwept,
@@ -387,7 +405,9 @@ function planHTML(p,title,small){
 function chosenPlan(){if(!analysis)return null;
  if(analysis.verdict==="ENTRY LONG")return analysis.long;
  if(analysis.verdict==="ENTRY SHORT")return analysis.short;
- return analysis.long.score>=analysis.short.score?analysis.long:analysis.short}
+ if(analysis.trend>0)return analysis.long;
+ if(analysis.trend<0)return analysis.short;
+ return analysis.long.score>analysis.short.score?analysis.long:analysis.short.score>analysis.long.score?analysis.short:(analysis.e20[analysis.e20.length-1]>=analysis.e50[analysis.e50.length-1]?analysis.long:analysis.short)}
 function renderSetup(){
  if(!analysis)return;const a=analysis,v=$("#verdict");
  v.textContent=a.verdict;v.className="verdict "+(a.verdict.includes("LONG")?"long":a.verdict.includes("SHORT")?"short":"wait");
@@ -426,12 +446,15 @@ function saveSignal(){if(!analysis||!analysis.verdict.startsWith("ENTRY"))return
  const list=store("lx_signals")||[];if(list.find(x=>x.id===id))return;
  list.unshift({id,t:Date.now(),sym:cur.id,side:A.dir>0?"LONG":"SHORT",entry:A.entry,sl:A.sl,tp:A.tp2,score:A.score,result:"Open"});
  store("lx_signals",list.slice(0,200))}
-$("#takeBtn").onclick=()=>{const A=chosenPlan();if(!A)return;const list=store("lx_record")||[];
- list.unshift({id:Date.now(),t:Date.now(),sym:cur.id,side:A.dir>0?"LONG":"SHORT",entry:A.entry,sl:A.sl,tp:A.tp2,result:"Open"});
- store("lx_record",list);$("#takeBtn").textContent="Saved in My Record ✓";setTimeout(renderSetup,1500)};
+$("#takeBtn").onclick=()=>{const A=chosenPlan();if(!A)return;const list=store("lx_record")||[];const u=store("lx_user");
+ const rec={id:Date.now(),t:Date.now(),user:u?u.name:"Trader",sym:cur.id,side:A.dir>0?"LONG":"SHORT",entry:A.entry,sl:A.sl,tp:A.tp2,result:"Open"};
+ list.unshift(rec);store("lx_record",list);sbRecord(rec);
+ $("#takeBtn").textContent="Saved in My Record ✓";setTimeout(renderSetup,1500)};
 function updateOutcomes(sym,price){["lx_signals","lx_record"].forEach(k=>{const list=store(k)||[];let ch=false;
- list.forEach(x=>{if(x.sym===sym&&x.result==="Open"){if(x.side==="LONG"){if(price>=x.tp){x.result="TP hit";ch=true}else if(price<=x.sl){x.result="SL hit";ch=true}}
-  else{if(price<=x.tp){x.result="TP hit";ch=true}else if(price>=x.sl){x.result="SL hit";ch=true}}}});
+ list.forEach(x=>{if(x.sym===sym&&x.result==="Open"){const was=x.result;
+  if(x.side==="LONG"){if(price>=x.tp)x.result="TP hit";else if(price<=x.sl)x.result="SL hit"}
+  else{if(price<=x.tp)x.result="TP hit";else if(price>=x.sl)x.result="SL hit"}
+  if(x.result!==was){ch=true;if(k==="lx_record")sbPatch(x.sid,x.result)}}});
  if(ch)store(k,list)})}
 function statsHTML(list){const done=list.filter(x=>x.result!=="Open"),wins=done.filter(x=>x.result==="TP hit").length;
  return `${list.length} total · ${done.length} closed · Win rate ${done.length?Math.round(wins/done.length*100):0}% · Losses shown honestly.`}
@@ -440,7 +463,8 @@ function listHTML(list,record){if(!list.length)return `<p class="small">Nothing 
  list.slice(0,50).map(x=>`<tr><td>${x.sym}<br><span class="small">${new Date(x.t).toLocaleString("en-GB",{timeZone:"Asia/Karachi"})}</span></td>
  <td style="color:${x.side==="LONG"?"var(--green)":"var(--red)"}"><b>${x.side}</b></td><td>${fmt(x.entry,3)}</td><td><b>${x.result}</b></td>
  ${record&&x.result==="Open"?`<td><button class="pill" onclick="closeEntry(${x.id})">Close</button></td>`:"<td></td>"}</tr>`).join("")+"</table>"}
-window.closeEntry=id=>{const list=store("lx_record")||[];const x=list.find(y=>y.id===id);if(x)x.result="Closed manually";store("lx_record",list);renderRecord()};
+window.closeEntry=id=>{const list=store("lx_record")||[];const x=list.find(y=>y.id===id);
+ if(x){x.result="Closed manually";sbPatch(x.sid,x.result)}store("lx_record",list);renderRecord()};
 function renderSignals(){const l=store("lx_signals")||[];$("#signalStats").textContent=statsHTML(l);$("#signalList").innerHTML=listHTML(l,false)}
 function renderRecord(){const l=store("lx_record")||[];const today=l.filter(x=>new Date(x.t).toDateString()===new Date().toDateString()).length;
  $("#recordStats").textContent=`Today: ${today} entries · `+statsHTML(l);$("#recordList").innerHTML=listHTML(l,true)}
@@ -567,15 +591,39 @@ $("#repStep").onclick=repStep;
 $("#repPlay").onclick=e=>{if(!replay)return;if(replay.timer){clearInterval(replay.timer);replay.timer=null;e.target.textContent="Play"}
  else{replay.timer=setInterval(()=>{repStep();if(replay.idx>=replay.all.length)$("#repPlay").click()},700);e.target.textContent="Pause"}};
 $("#repExit").onclick=()=>{if(replay&&replay.timer)clearInterval(replay.timer);replay=null;$("#replayBar").style.display="none";loadChart()};
-/* admin + export (device-local, honest) */
-function renderAdmin(){let users=store("lx_users")||[];const cu=store("lx_user");if(cu&&!users.find(u=>u.name===cu.name)){users.push(cu);store("lx_users",users)}const rec=store("lx_record")||[],sig=store("lx_signals")||[];
- const today=new Date().toDateString(),tRec=rec.filter(x=>new Date(x.t).toDateString()===today);
- const tp=rec.filter(x=>x.result==="TP hit").length,sl=rec.filter(x=>x.result==="SL hit").length;
- $("#adminStats").innerHTML=`Local users: <b>${users.length}</b> (${users.map(u=>u.name).join(", ")||"—"})<br>Today entries: <b>${tRec.length}</b> · All entries: <b>${rec.length}</b> · TP: <b>${tp}</b> · SL: <b>${sl}</b> · Signals saved: <b>${sig.length}</b>`;
- $("#adminList").innerHTML=listHTML(rec,true)}
+/* admin — server record for ALL users, local fallback if offline */
+const pktDay=d=>new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
+const pktTime=d=>new Date(d).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+async function renderAdmin(){$("#adminStats").textContent="Loading server record…";
+ try{const [users,rec]=await Promise.all([
+   sbFetch("lx_users?select=name,created_at,last_seen&order=last_seen.desc"),
+   sbFetch("lx_records?select=*&order=created_at.desc&limit=500")]);
+  serverData={users,records:rec};
+  const today=pktDay(Date.now()),tRec=rec.filter(x=>pktDay(x.created_at)===today);
+  const tp=rec.filter(x=>x.result==="TP hit").length,sl=rec.filter(x=>x.result==="SL hit").length,
+        open=rec.filter(x=>x.result==="Open").length;
+  $("#adminStats").innerHTML=`Total users: <b>${users.length}</b> · Today entries: <b>${tRec.length}</b> · All entries: <b>${rec.length}</b> · TP: <b>${tp}</b> · SL: <b>${sl}</b> · Open: <b>${open}</b>`;
+  const uRows=users.map(u=>`<tr><td><b>${esc(u.name)}</b></td><td>${u.last_seen?pktTime(u.last_seen):"—"}</td></tr>`).join("");
+  const rRows=rec.slice(0,100).map(x=>`<tr><td>${esc(x.user_name)}</td><td>${esc(x.symbol)}</td>
+   <td style="color:${x.side==="LONG"?"var(--green)":"var(--red)"}"><b>${esc(x.side)}</b></td>
+   <td>${fmt(x.entry,3)}</td><td><b>${esc(x.result)}</b></td><td>${pktTime(x.created_at)}</td></tr>`).join("");
+  $("#adminList").innerHTML=`<h4>Users (${users.length})</h4>`+
+   (users.length?`<table><tr><th>Name</th><th>Last seen (PKT)</th></tr>${uRows}</table>`:`<p class="small">No users yet.</p>`)+
+   `<h4>Recent entries</h4>`+
+   (rec.length?`<table><tr><th>User</th><th>Symbol</th><th>Side</th><th>Entry</th><th>Result</th><th>Time (PKT)</th></tr>${rRows}</table>`
+    :`<p class="small">No entries yet.</p>`);
+ }catch(e){serverData=null;
+  let users=store("lx_users")||[];const cu=store("lx_user");
+  if(cu&&!users.find(u=>u.name===cu.name)){users.push(cu);store("lx_users",users)}
+  const rec=store("lx_record")||[],sig=store("lx_signals")||[];
+  const today=new Date().toDateString(),tRec=rec.filter(x=>new Date(x.t).toDateString()===today);
+  const tp=rec.filter(x=>x.result==="TP hit").length,sl=rec.filter(x=>x.result==="SL hit").length;
+  $("#adminStats").innerHTML=`Server unreachable — showing this device only.<br>Local users: <b>${users.length}</b> (${users.map(u=>esc(u.name)).join(", ")||"—"})<br>Today entries: <b>${tRec.length}</b> · All entries: <b>${rec.length}</b> · TP: <b>${tp}</b> · SL: <b>${sl}</b> · Signals saved: <b>${sig.length}</b>`;
+  $("#adminList").innerHTML=listHTML(rec,true)}}
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
-$("#expJson").onclick=()=>download("levelx-record.json",JSON.stringify({users:store("lx_users")||[],record:store("lx_record")||[],signals:store("lx_signals")||[]},null,2),"application/json");
-$("#expCsv").onclick=()=>{const rec=store("lx_record")||[];const csv="time,symbol,side,entry,sl,tp,result\n"+rec.map(x=>[new Date(x.t).toISOString(),x.sym,x.side,x.entry,x.sl,x.tp,x.result].join(",")).join("\n");
+$("#expJson").onclick=()=>download("levelx-record.json",JSON.stringify(serverData||{users:store("lx_users")||[],record:store("lx_record")||[],signals:store("lx_signals")||[]},null,2),"application/json");
+$("#expCsv").onclick=()=>{const rec=serverData?serverData.records.map(x=>({t:x.created_at,sym:x.symbol,side:x.side,entry:x.entry,sl:x.sl,tp:x.tp,result:x.result,user:x.user_name})):store("lx_record")||[];
+ const csv="time,user,symbol,side,entry,sl,tp,result\n"+rec.map(x=>[new Date(x.t).toISOString(),x.user||"",x.sym,x.side,x.entry,x.sl,x.tp,x.result].join(",")).join("\n");
  download("levelx-record.csv",csv,"text/csv")};
 /* telegram (while site open) */
 function tgCfg(){return store("lx_tg")||{}}
