@@ -191,7 +191,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const SYMBOLS=[
- {id:"GOLD",name:"Gold",pair:"PAXGUSDT",src:"PAXG proxy · Binance",dec:2},
+ {id:"GOLD",name:"Gold",pair:"PAXGUSDT",src:"Spot XAUUSD · chart PAXG",dec:2},
  {id:"BTC",name:"BTC",pair:"BTCUSDT",src:"Binance live",dec:2},
  {id:"ETH",name:"Ethereum",pair:"ETHUSDT",src:"Binance live",dec:2},
  {id:"SOL",name:"SOL",pair:"SOLUSDT",src:"Binance live",dec:2},
@@ -508,7 +508,7 @@ $("#repPlay").onclick=e=>{if(!replay)return;if(replay.timer){clearInterval(repla
  else{replay.timer=setInterval(()=>{repStep();if(replay.idx>=replay.all.length)$("#repPlay").click()},700);e.target.textContent="Pause"}};
 $("#repExit").onclick=()=>{if(replay&&replay.timer)clearInterval(replay.timer);replay=null;$("#replayBar").style.display="none";loadChart()};
 /* admin + export (device-local, honest) */
-function renderAdmin(){const users=store("lx_users")||[],rec=store("lx_record")||[],sig=store("lx_signals")||[];
+function renderAdmin(){let users=store("lx_users")||[];const cu=store("lx_user");if(cu&&!users.find(u=>u.name===cu.name)){users.push(cu);store("lx_users",users)}const rec=store("lx_record")||[],sig=store("lx_signals")||[];
  const today=new Date().toDateString(),tRec=rec.filter(x=>new Date(x.t).toDateString()===today);
  const tp=rec.filter(x=>x.result==="TP hit").length,sl=rec.filter(x=>x.result==="SL hit").length;
  $("#adminStats").innerHTML=`Local users: <b>${users.length}</b> (${users.map(u=>u.name).join(", ")||"—"})<br>Today entries: <b>${tRec.length}</b> · All entries: <b>${rec.length}</b> · TP: <b>${tp}</b> · SL: <b>${sl}</b> · Signals saved: <b>${sig.length}</b>`;
