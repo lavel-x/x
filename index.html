@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LevelX — Auto Level Chart</title>
 <meta name="description" content="LevelX: free auto level chart for Gold, BTC, ETH, SOL and TRUMP. Educational tool, not financial advice.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#0b0e11">
 <style>
 :root{--bg:#0b0e11;--card:#151a21;--card2:#1c232e;--text:#eaecef;--muted:#848e9c;--line:#2b3139;--accent:#f0b90b;--green:#0ecb81;--red:#f6465d;--blue:#3b82f6}
 html[data-theme=light]{--bg:#f5f6f8;--card:#fff;--card2:#eef1f5;--text:#161a1e;--muted:#5e6673;--line:#dfe3e8;--accent:#b8860b}
@@ -61,6 +62,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
 #login[hidden]{display:none!important}
 .loginbox{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px}
 .small{font-size:12px;color:var(--muted);line-height:1.55}
+.newsbar{display:none;background:#7f1d1d;color:#fff;padding:11px 16px;font-weight:800;text-align:center;font-size:14px}.newsbar.on{display:block}
 .scorebar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:6px}.scorebar i{display:block;height:100%;background:var(--accent)}
 </style>
 </head>
@@ -80,13 +82,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <div><div class="logo">Level<span>X</span></div><div class="tag">Auto Level Chart</div></div>
   <div class="sp"></div>
   <span class="small" id="userChip"></span>
+  <button class="iconbtn" id="installBtn" style="display:none">⬇ Install</button>
   <button class="iconbtn" id="themeBtn" aria-label="Theme">☀️</button>
 </header>
 
+<div class="newsbar" id="newsBar"></div>
 <main>
 <section class="page on" id="page-home">
   <div class="cards" id="homeCards"></div>
-  <p class="small" style="margin-top:14px">Live data: Binance public API. Gold uses PAXG (gold-backed token) as a live proxy — price can differ slightly from XAUUSD spot.</p>
+  <p class="small" style="margin-top:14px">Live data: Binance public API. Gold card shows Spot XAUUSD (gold-api.com); Gold chart candles use PAXG proxy, labelled on chart. EUR/GBP use Binance EUR/USDT and GBP/USDT (close to EURUSD/GBPUSD). Silver shows Spot XAG price only — no free intraday candles, so no chart. US30/Oil: no reliable free live source, not added.</p>
 </section>
 
 <section class="page" id="page-chart">
@@ -109,6 +113,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
     <button class="pill on" id="volBtn">Vol</button>
     <button class="pill" id="fullBtn">⛶ Full</button>
     <button class="pill" id="soundBtn">🔔 Alarm</button>
+    <button class="pill on" id="emaBtn">EMA</button>
+    <button class="pill" id="rsiBtn">RSI</button>
+    <button class="pill" id="vwapBtn">VWAP</button>
+    <button class="pill" id="replayBtn">▶ Replay</button>
+  </div>
+  <div class="row" id="replayBar" style="margin-top:10px;display:none">
+    <button class="pill" id="repPlay">Play</button>
+    <button class="pill" id="repStep">Step +1 candle</button>
+    <button class="pill" id="repExit">Exit replay</button>
+    <span class="small" id="repInfo"></span>
   </div>
 
   <div class="panel" id="setupPanel">
@@ -140,14 +154,29 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <div class="panel"><h3 style="margin-top:0">My Record</h3><div id="recordStats" class="small"></div><div id="recordList"></div>
   <button class="pill" id="logoutBtn" style="margin-top:12px">Change name</button></div>
 </section>
+<section class="page" id="page-admin">
+  <div class="panel"><h3 style="margin-top:0">Admin (this device only)</h3>
+  <p class="small">Honest note: this static version has no server. Admin shows users and records saved on THIS device/browser only. Cross-device user count and daily record need a backend server.</p>
+  <div id="adminStats" class="small"></div><div id="adminList"></div>
+  <div class="row" style="margin-top:12px"><button class="pill" id="expJson">Export JSON</button><button class="pill" id="expCsv">Export CSV</button></div></div>
+  <div class="panel"><h3 style="margin-top:0">Telegram alerts</h3>
+  <p class="small">Works while this site is open in your browser. For alerts while closed, a server is needed. Token is saved only on this device.</p>
+  <label>Bot Token</label><input id="tgToken" placeholder="123456:ABC..." autocomplete="off">
+  <label>Chat ID</label><input id="tgChat" placeholder="123456789" autocomplete="off">
+  <div class="row" style="margin-top:12px"><button class="pill" id="tgSave">Save</button><button class="pill" id="tgTest">Send test</button><span class="small" id="tgMsg"></span></div></div>
+</section>
 <section class="page" id="page-guide">
   <div class="panel"><h3 style="margin-top:0">Guide</h3>
   <p class="small">1. Pick a symbol on Home.<br>2. Chart auto-draws support, resistance, FVG, order blocks and liquidity.<br>
   3. Entry is one-sided: ENTRY LONG or ENTRY SHORT. WAIT means no clean entry.<br>
   4. Drag the chart, pinch or scroll to zoom. LONG / SHORT buttons show one box clearly.<br>
-  5. “I took this trade” saves it in My Record on this device.</p></div>
+  5. “I took this trade” saves it in My Record on this device.<br>
+  6. Replay: step through past candles one by one. EMA / RSI / VWAP buttons toggle indicators.<br>
+  7. Red banner = high-impact USD news within 30 minutes. Avoid entries then.<br>
+  8. Telegram alerts (Admin page) work while this site is open.<br>
+  9. Login, Admin and records are device-local in this free static version. A server is needed to see all users across devices.</p></div>
 </section>
-<footer>Educational tool, not financial advice.<br>Data: Binance public API · Gold = PAXG proxy · Times in PKT</footer>
+<footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
 
 <nav>
@@ -155,6 +184,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <button data-page="chart">▦<br>Chart</button>
   <button data-page="signals">◈<br>Signals</button>
   <button data-page="record">☰<br>My Record</button>
+  <button data-page="admin">⚙<br>Admin</button>
   <button data-page="guide">?<br>Guide</button>
 </nav>
 <script>
@@ -165,9 +195,13 @@ const SYMBOLS=[
  {id:"BTC",name:"BTC",pair:"BTCUSDT",src:"Binance live",dec:2},
  {id:"ETH",name:"Ethereum",pair:"ETHUSDT",src:"Binance live",dec:2},
  {id:"SOL",name:"SOL",pair:"SOLUSDT",src:"Binance live",dec:2},
- {id:"TRUMP",name:"TRUMP",pair:"TRUMPUSDT",src:"Binance live",dec:3}];
+ {id:"TRUMP",name:"TRUMP",pair:"TRUMPUSDT",src:"Binance live",dec:3},
+ {id:"EUR",name:"EURUSD",pair:"EURUSDT",src:"EUR/USDT · Binance",dec:4},
+ {id:"GBP",name:"GBPUSD",pair:"GBPUSDT",src:"GBP/USDT · Binance",dec:4},
+ {id:"SILVER",name:"Silver",pair:null,src:"Spot XAG · price only",dec:2}];
 let cur=SYMBOLS[1], tf="5m", sideView="BOTH", candles=[], daily=[], analysis=null;
 let view={end:0,count:90,pMin:0,pMax:0}, cross=null, showVol=true, lastVerdict="", alarmOn=false;
+let showEMA=true,showRSI=false,showVWAP=false,replay=null,spotGold=null,spotSilver=null,lastTgKey="";
 const fmt=(v,d)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d??cur.dec,maximumFractionDigits:d??cur.dec});
 const store=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||"null"):localStorage.setItem(k,JSON.stringify(v));
 
@@ -176,12 +210,12 @@ function setTheme(t){document.documentElement.dataset.theme=t;localStorage.setIt
 setTheme(localStorage.getItem("lx_theme")||"dark");
 $("#themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
 function checkLogin(){const u=store("lx_user");$("#login").hidden=!!u;$("#userChip").textContent=u?u.name:""}
-$("#loginBtn").onclick=()=>{const n=$("#loginName").value.trim()||"Trader";store("lx_user",{name:n,since:Date.now()});checkLogin()};
+$("#loginBtn").onclick=()=>{const n=$("#loginName").value.trim()||"Trader";store("lx_user",{name:n,since:Date.now()});const us=store("lx_users")||[];if(!us.find(u=>u.name===n)){us.push({name:n,since:Date.now()});store("lx_users",us)}checkLogin()};
 $("#logoutBtn").onclick=()=>{localStorage.removeItem("lx_user");checkLogin()};
 checkLogin();
 
 /* navigation */
-function showPage(p){$$(".page").forEach(x=>x.classList.toggle("on",x.id==="page-"+p));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="chart"){resize();draw()}if(p==="signals")renderSignals();if(p==="record")renderRecord();window.scrollTo(0,0)}
+function showPage(p){$$(".page").forEach(x=>x.classList.toggle("on",x.id==="page-"+p));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="chart"){resize();draw()}if(p==="signals")renderSignals();if(p==="record")renderRecord();if(p==="admin")renderAdmin();window.scrollTo(0,0)}
 $$("nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 
 /* data */
@@ -241,16 +275,21 @@ function analyze(cs,dailyCs){
 /* home */
 async function loadHome(){
  $("#homeCards").innerHTML=SYMBOLS.map(s=>`<div class="symcard" data-id="${s.id}"><div class="sym">${s.name}</div><div class="src">${s.src}</div><div class="price" id="hp-${s.id}">…</div><span class="chip" id="hc-${s.id}">WAIT</span></div>`).join("");
- $$(".symcard").forEach(c=>c.onclick=()=>{cur=SYMBOLS.find(s=>s.id===c.dataset.id);syncPills();showPage("chart");loadChart()});
- for(const s of SYMBOLS){try{const[cs,d]=await Promise.all([klines(s.pair,"5m",200),klines(s.pair,"1d",3)]);const a=analyze(cs,d);
-  $("#hp-"+s.id).textContent=fmt(a.price,s.dec);const chip=$("#hc-"+s.id);chip.textContent=a.verdict;
+ $$(".symcard").forEach(c=>c.onclick=()=>{const s=SYMBOLS.find(x=>x.id===c.dataset.id);if(!s.pair){alert("Silver spot price only. No free intraday chart data yet.");return}cur=s;syncPills();showPage("chart");loadChart()});
+ for(const s of SYMBOLS){try{
+  if(!s.pair){const j=await(await fetch("https://api.gold-api.com/price/XAG")).json();spotSilver=j.price;
+   $("#hp-"+s.id).textContent=fmt(j.price,s.dec);$("#hc-"+s.id).textContent="SPOT · NO CHART";continue}
+  const[cs,d]=await Promise.all([klines(s.pair,"5m",200),klines(s.pair,"1d",3)]);const a=analyze(cs,d);
+  let disp=a.price;
+  if(s.id==="GOLD"){try{const j=await(await fetch("https://api.gold-api.com/price/XAU")).json();if(j.price){spotGold=j.price;disp=j.price}}catch(e){}}
+  $("#hp-"+s.id).textContent=fmt(disp,s.dec);const chip=$("#hc-"+s.id);chip.textContent=a.verdict;
   chip.className="chip"+(a.verdict.includes("LONG")?" long":a.verdict.includes("SHORT")?" short":"");
   updateOutcomes(s.id,a.price);}catch(e){$("#hp-"+s.id).textContent="Offline"}}
 }
 
 /* chart load */
 function syncPills(){
- $("#symPills").innerHTML=SYMBOLS.map(s=>`<button class="pill ${s.id===cur.id?"on":""}" data-sym="${s.id}">${s.name}</button>`).join("");
+ $("#symPills").innerHTML=SYMBOLS.filter(s=>s.pair).map(s=>`<button class="pill ${s.id===cur.id?"on":""}" data-sym="${s.id}">${s.name}</button>`).join("");
  $$("#symPills .pill").forEach(b=>b.onclick=()=>{cur=SYMBOLS.find(s=>s.id===b.dataset.sym);syncPills();loadChart()});
  $("#tfPills").innerHTML=["1m","5m","15m","1h"].map(t=>`<button class="pill ${t===tf?"on":""}" data-tf="${t}">${t}</button>`).join("");
  $$("#tfPills .pill").forEach(b=>b.onclick=()=>{tf=b.dataset.tf;syncPills();loadChart()});
@@ -302,6 +341,7 @@ function renderSetup(){
  $("#planB").classList.toggle("dim",true);
  const can=a.verdict.startsWith("ENTRY");
  $("#takeBtn").disabled=!can;$("#takeBtn").textContent=can?"I took this trade":"No Entry — WAIT";
+ if(can&&lastVerdict&&!lastVerdict.startsWith("ENTRY"))sendTelegram(a,A);
  if(alarmOn&&can&&lastVerdict&&!lastVerdict.startsWith("ENTRY")){beep();if("Notification"in window&&Notification.permission==="granted")new Notification("LevelX "+a.verdict,{body:cur.name+" entry "+fmt(A.entry)})}
  lastVerdict=a.verdict;
  const L=(n,x)=>x?`<tr><td>${n}</td><td><b>${fmt(x)}</b></td></tr>`:"";
@@ -352,7 +392,7 @@ window.addEventListener("resize",()=>{resize();draw()});
 function draw(){
  if(!candles.length||!analysis)return;resize();
  const W=cv.getBoundingClientRect().width,H=cv.getBoundingClientRect().height;
- const axisW=64,timeH=24,volH=showVol?64:0,plotW=W-axisW,plotH=H-timeH-volH;
+ const axisW=64,timeH=24,volH=showVol?64:0,rsiH=showRSI?54:0,plotW=W-axisW,plotH=H-timeH-volH-rsiH;
  const dark=document.documentElement.dataset.theme==="dark";
  const C={bg:dark?"#151a21":"#ffffff",grid:dark?"#232a35":"#e6e9ee",text:dark?"#848e9c":"#5e6673",up:"#0ecb81",dn:"#f6465d",acc:"#f0b90b"};
  ctx.fillStyle=C.bg;ctx.fillRect(0,0,W,H);
@@ -399,14 +439,31 @@ function draw(){
   ctx.fillStyle=up?C.up:C.dn;const y1=Y(Math.max(c.o,c.c)),y2=Y(Math.min(c.o,c.c));
   ctx.fillRect(x-bw/2,y1,bw,Math.max(1.5,y2-y1))}
  /* volume */
- if(showVol){const vis=candles.slice(Math.max(0,Math.floor(start)),Math.ceil(view.end));
-  const vmax=Math.max(...vis.map(c=>c.v),1),vy=H-timeH;
+ if(showVol){const vis=candles.slice(Math.max(0,Math.floor(start)),Math.ceil(view.end));const vyOff=rsiH;
+  const vmax=Math.max(...vis.map(c=>c.v),1),vy=H-timeH-rsiH;
   for(let i=Math.max(0,Math.floor(start));i<Math.min(candles.length,view.end);i++){const c=candles[i],h=c.v/vmax*(volH-8);
    ctx.fillStyle=c.c>=c.o?"rgba(14,203,129,.55)":"rgba(246,70,93,.55)";ctx.fillRect(X(i)-bw/2,vy-h,bw,h)}
   ctx.strokeStyle=C.acc;ctx.beginPath();let started=false;
   for(let i=20;i<candles.length;i++){if(i<start||i>view.end)continue;let s=0;for(let j=i-19;j<=i;j++)s+=candles[j].v;
    const y=vy-(s/20)/vmax*(volH-8);if(!started){ctx.moveTo(X(i),y);started=true}else ctx.lineTo(X(i),y)}
   ctx.stroke();ctx.fillStyle=C.text;ctx.fillText("Volume",6,vy-volH+9)}
+ /* indicators */
+ function indLine(vals,color){ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.beginPath();let st=false;
+  for(let i=0;i<candles.length;i++){if(i<start||i>view.end||vals[i]==null)continue;const y=Y(vals[i]);if(y<0||y>plotH){st=false;continue}
+   if(!st){ctx.moveTo(X(i),y);st=true}else ctx.lineTo(X(i),y)}ctx.stroke();ctx.lineWidth=1}
+ if(showEMA){indLine(a.e20,"#f0b90b");indLine(a.e50,"#3b82f6");
+  ctx.fillStyle="#f0b90b";ctx.fillText("EMA20",plotW-92,14);ctx.fillStyle="#3b82f6";ctx.fillText("EMA50",plotW-46,14)}
+ if(showVWAP){let pv=0,vv=0;const vw=candles.map(c=>{pv+=(c.h+c.l+c.c)/3*c.v;vv+=c.v;return vv?pv/vv:null});
+  indLine(vw,"#a855f7");ctx.fillStyle="#a855f7";ctx.fillText("VWAP",plotW-92,28)}
+ if(showRSI){const closes=candles.map(c=>c.c),rsi=[];let g=0,l=0;
+  for(let i=1;i<closes.length;i++){const d=closes[i]-closes[i-1];if(i<=14){g+=Math.max(d,0)/14;l+=Math.max(-d,0)/14;rsi[i]=null}
+   else{g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;rsi[i]=l===0?100:100-100/(1+g/l)}}
+  const ry=H-timeH-rsiH;ctx.strokeStyle=C.grid;ctx.strokeRect(0,ry,plotW,rsiH);
+  [30,70].forEach(v=>{const y=ry+rsiH-(v/100)*rsiH;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(plotW,y);ctx.stroke();ctx.setLineDash([])});
+  ctx.strokeStyle="#a855f7";ctx.beginPath();let st=false;
+  for(let i=0;i<candles.length;i++){if(i<start||i>view.end||rsi[i]==null)continue;const y=ry+rsiH-(rsi[i]/100)*rsiH;
+   if(!st){ctx.moveTo(X(i),y);st=true}else ctx.lineTo(X(i),y)}ctx.stroke();
+  ctx.fillStyle=C.text;const lr=rsi[rsi.length-1];ctx.fillText("RSI "+(lr?lr.toFixed(0):"—"),6,ry+10)}
  /* last price */
  const lp=a.price,ly=Y(lp);
  ctx.strokeStyle=C.acc;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,ly);ctx.lineTo(plotW,ly);ctx.stroke();ctx.setLineDash([]);
@@ -416,7 +473,7 @@ function draw(){
   ctx.fillStyle=C.text;ctx.fillText(fmt(P(cross.y)),plotW+6,cross.y)}
  const last=candles[candles.length-1];
  const tfMs={"1m":6e4,"5m":3e5,"15m":9e5,"1h":36e5}[tf],left=Math.max(0,last.t+tfMs-Date.now());
- $("#legend").innerHTML=`${cur.name} · ${tf} · O ${fmt(last.o)} H ${fmt(last.h)} L ${fmt(last.l)} C ${fmt(last.c)} <span class="live">● LIVE</span> ${Math.floor(left/60000)}:${String(Math.floor(left%60000/1000)).padStart(2,"0")}`;
+ $("#legend").innerHTML=`${cur.name} · ${tf} · O ${fmt(last.o)} H ${fmt(last.h)} L ${fmt(last.l)} C ${fmt(last.c)} ${replay?'<span style="color:var(--accent)">● REPLAY</span>':'<span class="live">● LIVE</span>'} ${Math.floor(left/60000)}:${String(Math.floor(left%60000/1000)).padStart(2,"0")}${cur.id==="GOLD"&&spotGold?` · Spot XAUUSD ${fmt(spotGold)} (chart PAXG proxy)`:""}`;
 }
 /* pan / zoom / crosshair */
 let drag=null,pinch=null;
@@ -435,11 +492,62 @@ cv.addEventListener("touchmove",e=>{if(e.touches.length===2){e.preventDefault();
  if(pinch)view.count=Math.max(25,Math.min(280,view.count*pinch/d));pinch=d;draw()}},{passive:false});
 cv.addEventListener("touchend",()=>pinch=null);
 
+/* indicators toggles */
+$("#emaBtn").onclick=e=>{showEMA=!showEMA;e.target.classList.toggle("on",showEMA);draw()};
+$("#rsiBtn").onclick=e=>{showRSI=!showRSI;e.target.classList.toggle("on",showRSI);draw()};
+$("#vwapBtn").onclick=e=>{showVWAP=!showVWAP;e.target.classList.toggle("on",showVWAP);draw()};
+/* replay */
+$("#replayBtn").onclick=()=>{if(replay||candles.length<80)return;
+ replay={all:candles,idx:candles.length-50,timer:null};candles=replay.all.slice(0,replay.idx);
+ analysis=analyze(candles,daily);$("#replayBar").style.display="flex";resetView();renderSetup();draw();repInfo()};
+function repInfo(){$("#repInfo").textContent=replay?`Replay candle ${replay.idx}/${replay.all.length} · future hidden`:""}
+function repStep(){if(!replay||replay.idx>=replay.all.length)return;replay.idx++;candles=replay.all.slice(0,replay.idx);
+ analysis=analyze(candles,daily);view.end=candles.length+8;renderSetup();draw();repInfo()}
+$("#repStep").onclick=repStep;
+$("#repPlay").onclick=e=>{if(!replay)return;if(replay.timer){clearInterval(replay.timer);replay.timer=null;e.target.textContent="Play"}
+ else{replay.timer=setInterval(()=>{repStep();if(replay.idx>=replay.all.length)$("#repPlay").click()},700);e.target.textContent="Pause"}};
+$("#repExit").onclick=()=>{if(replay&&replay.timer)clearInterval(replay.timer);replay=null;$("#replayBar").style.display="none";loadChart()};
+/* admin + export (device-local, honest) */
+function renderAdmin(){const users=store("lx_users")||[],rec=store("lx_record")||[],sig=store("lx_signals")||[];
+ const today=new Date().toDateString(),tRec=rec.filter(x=>new Date(x.t).toDateString()===today);
+ const tp=rec.filter(x=>x.result==="TP hit").length,sl=rec.filter(x=>x.result==="SL hit").length;
+ $("#adminStats").innerHTML=`Local users: <b>${users.length}</b> (${users.map(u=>u.name).join(", ")||"—"})<br>Today entries: <b>${tRec.length}</b> · All entries: <b>${rec.length}</b> · TP: <b>${tp}</b> · SL: <b>${sl}</b> · Signals saved: <b>${sig.length}</b>`;
+ $("#adminList").innerHTML=listHTML(rec,true)}
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+$("#expJson").onclick=()=>download("levelx-record.json",JSON.stringify({users:store("lx_users")||[],record:store("lx_record")||[],signals:store("lx_signals")||[]},null,2),"application/json");
+$("#expCsv").onclick=()=>{const rec=store("lx_record")||[];const csv="time,symbol,side,entry,sl,tp,result\n"+rec.map(x=>[new Date(x.t).toISOString(),x.sym,x.side,x.entry,x.sl,x.tp,x.result].join(",")).join("\n");
+ download("levelx-record.csv",csv,"text/csv")};
+/* telegram (while site open) */
+function tgCfg(){return store("lx_tg")||{}}
+$("#tgToken").value=tgCfg().token||"";$("#tgChat").value=tgCfg().chat||"";
+$("#tgSave").onclick=()=>{store("lx_tg",{token:$("#tgToken").value.trim(),chat:$("#tgChat").value.trim()});$("#tgMsg").textContent="Saved on this device ✓"};
+async function tgSend(text){const c=tgCfg();if(!c.token||!c.chat)throw new Error("Save token + chat ID first");
+ const r=await fetch(`https://api.telegram.org/bot${c.token}/sendMessage`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:c.chat,text})});
+ if(!r.ok)throw new Error("Telegram rejected — check token/chat ID")}
+$("#tgTest").onclick=async()=>{try{await tgSend("LevelX test alert ✓");$("#tgMsg").textContent="Test sent ✓"}catch(e){$("#tgMsg").textContent=e.message}};
+function sendTelegram(a,A){const key=cur.id+a.verdict+Math.round(A.entry*100);if(key===lastTgKey)return;lastTgKey=key;
+ tgSend(`LevelX ${a.verdict}\n${cur.name} Entry ${fmt(A.entry)} SL ${fmt(A.sl)}\nTP1 ${fmt(A.tp1)} TP2 ${fmt(A.tp2)} TP3 ${fmt(A.tp3)}\nEducational tool, not financial advice.`).catch(()=>{})}
+/* news warning */
+async function checkNews(){try{const list=await(await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json")).json();
+ const now=Date.now();const ev=list.find(e=>e.country==="USD"&&e.impact==="High"&&Math.abs(new Date(e.date)-now)<30*60000&&new Date(e.date)-now>-15*60000);
+ const bar=$("#newsBar");
+ if(ev){const t=new Date(ev.date).toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit"});
+  bar.textContent=`⚠ High-impact USD news: ${ev.title} at ${t} PKT — avoid new entries`;bar.classList.add("on")}
+ else bar.classList.remove("on")}catch(e){}}
+checkNews();setInterval(checkNews,300000);
+/* gold spot refresh */
+async function goldSpot(){try{const j=await(await fetch("https://api.gold-api.com/price/XAU")).json();if(j.price)spotGold=j.price}catch(e){}}
+goldSpot();setInterval(goldSpot,30000);
+/* PWA */
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+let deferredInstall=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").style.display=""});
+$("#installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null;$("#installBtn").style.display="none"}};
 /* live updates */
-setInterval(async()=>{if(!candles.length)return;try{const p=await ticker(cur.pair);const last=candles[candles.length-1];
+setInterval(async()=>{if(!candles.length||replay)return;try{const p=await ticker(cur.pair);const last=candles[candles.length-1];
  last.c=p;last.h=Math.max(last.h,p);last.l=Math.min(last.l,p);
  analysis=analyze(candles,daily);updateOutcomes(cur.id,p);renderSetup();draw()}catch(e){}},2500);
-setInterval(()=>{if($("#page-chart").classList.contains("on"))loadChart();loadHome()},60000);
+setInterval(()=>{if(replay)return;if($("#page-chart").classList.contains("on"))loadChart();loadHome()},60000);
 
 /* init */
 syncPills();loadHome();loadChart();
