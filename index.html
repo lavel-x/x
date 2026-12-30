@@ -69,6 +69,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
 .botstatus{font-size:30px;font-weight:950;text-align:center;padding:10px}.botstatus.on{color:var(--green)}.botstatus.off{color:var(--muted)}
 .warnbox{background:rgba(240,185,11,.14);border:1px solid var(--accent);border-radius:14px;padding:13px;line-height:1.55;font-weight:700}
 input:disabled{opacity:.55}
+.passwrap{position:relative}.passwrap input{padding-right:92px}.passwrap button{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:40px;padding:7px 12px}
 @media(max-width:640px){.botgrid{grid-template-columns:1fr}.botstatus{font-size:34px}nav button{font-size:11.5px}}
 .scorebar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:6px}.scorebar i{display:block;height:100%;background:var(--accent)}
 /* mobile clarity: big readable setup, large touch targets, no overflow */
@@ -234,14 +235,14 @@ input:disabled{opacity:.55}
 <section class="page" id="page-autobot">
   <div class="panel">
     <h3 style="margin-top:0;font-size:24px">Auto Bot — Demo Test</h3>
-    <div class="warnbox">Demo test only. This page does NOT connect to MT5 yet and does not place real trades.<br>Do not enter your real MT5 password.</div>
+    <div class="warnbox">Demo account only. Never enter real account password. This demo does not connect to MT5 yet.</div>
     <div class="botstatus off" id="botStatus">BOT OFF</div>
     <p class="note" id="botNote">Fill the demo details, choose strategy mode and pair, then press Start Demo Bot.</p>
     <div class="botgrid">
       <div><label>Broker</label><select id="botBroker"><option>XM</option><option>Exness</option><option>Other broker</option></select></div>
       <div><label>MT5 server</label><input id="botServer" placeholder="Example: XMGlobal-MT5" autocomplete="off"></div>
       <div><label>MT5 login ID (demo)</label><input id="botLogin" placeholder="Demo login ID" inputmode="numeric" autocomplete="off"></div>
-      <div><label>MT5 password</label><input id="botPassword" type="password" placeholder="Demo test - do not enter real password yet" disabled autocomplete="off"></div>
+      <div><label>MT5 password (demo only)</label><div class="passwrap"><input id="botPassword" type="password" placeholder="Demo account password" autocomplete="new-password" autocapitalize="none" spellcheck="false"><button type="button" class="pill" id="botPasswordToggle" aria-label="Show demo password" aria-pressed="false">👁 Show</button></div></div>
       <div class="full"><label>Strategy mode</label><select id="botMode">
         <option value="SCALPING">Scalping — fast 1m entry</option>
         <option value="SMC" selected>SMC — Smart Money Concepts</option>
@@ -252,7 +253,7 @@ input:disabled{opacity:.55}
       <div><label>Risk % per trade</label><input id="botRisk" type="number" value="1" min="0.1" max="5" step="0.1"></div>
       <div><label>Daily guard</label><input value="Stop after 2 SL hits" disabled></div>
     </div>
-    <p class="small"><b>Password safety:</b> the password box is disabled in this demo. LevelX does not store or send any MT5 password. Never send your MT5 password in chat. A real connection will only be added after demo testing and a secure server design.</p>
+    <p class="small"><b>Password safety:</b> Demo account only. Never enter real account password. This demo does not connect to MT5 yet. The demo password stays only in this page memory; LevelX does not store, send or log it, and it clears when the page is refreshed. Never send your MT5 password in chat.</p>
     <p class="small">US100 is listed for the future MT5 connection. LevelX has no live US100 feed yet, so the demo bot will show WAIT / no data for US100 instead of inventing a price.</p>
     <div class="row">
       <button class="cta" id="botStart" style="flex:1">▶ Start Demo Bot</button>
@@ -275,7 +276,7 @@ input:disabled{opacity:.55}
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
   9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.<br>
   10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.<br>
-  11. Auto Bot is a DEMO simulation only. It does not connect to MT5 and never asks for your real password.<br>12. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
+  11. Auto Bot is a DEMO simulation only. Demo account only. Never enter real account password. This demo does not connect to MT5 yet; the demo password stays only in page memory and clears on refresh.<br>12. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -615,7 +616,7 @@ function renderRecord(){const l=store("lx_record")||[];const today=l.filter(x=>n
  $("#recordStats").textContent=`Today: ${today} entries · `+statsHTML(l);$("#recordList").innerHTML=listHTML(l,true)}
 
 
-/* Auto Bot DEMO simulation — no MT5 connection, no password is collected/stored/sent.
+/* Auto Bot DEMO simulation — no MT5 connection. Demo password is checked only for presence in page memory; it is never stored, sent or logged, and clears on refresh.
    Uses the same analyze() ENTRY/WAIT gates as the chart. */
 const BOT_MODES={
  SCALPING:{name:"Scalping",tf:"1m",trendTf:"5m",minScore:70,tpKey:"tp1",tpLabel:"TP1 (1R, fast exit)",
@@ -695,16 +696,19 @@ async function botTick(){
  finally{botBusy=false;renderBot()}
 }
 function startBot(){
- const server=$("#botServer").value.trim(),login=$("#botLogin").value.trim();
- if(!server||!login){$("#botNote").textContent="Please enter the demo MT5 server and demo login ID first. Do not enter a real password.";return}
+ const server=$("#botServer").value.trim(),login=$("#botLogin").value.trim(),demoPassword=$("#botPassword").value;
+ if(!server||!login){$("#botNote").textContent="Please enter the demo MT5 server and demo login ID first.";return}
+ if(!demoPassword){$("#botNote").textContent="Please enter the demo account password to start the demo simulation. Never enter a real account password.";$("#botPassword").focus();return}
  const lot=parseFloat($("#botLot").value),risk=parseFloat($("#botRisk").value);
  if(!(lot>=0.01)||!(risk>0&&risk<=5)){$("#botNote").textContent="Please use lot 0.01 or more and risk between 0.1% and 5%.";return}
- botRunning=true;botLast=`<b>Starting demo bot…</b> Broker ${esc($("#botBroker").value)} · Server ${esc(server)} · Mode ${esc(botMode().name)} ${esc(botMode().tf)} · Pair ${esc($("#botPair").value)} · Lot ${esc($("#botLot").value)} · Risk ${esc($("#botRisk").value)}%<br>No MT5 connection. No password collected.`;
+ botRunning=true;botLast=`<b>Starting demo bot…</b> Broker ${esc($("#botBroker").value)} · Server ${esc(server)} · Mode ${esc(botMode().name)} ${esc(botMode().tf)} · Pair ${esc($("#botPair").value)} · Lot ${esc($("#botLot").value)} · Risk ${esc($("#botRisk").value)}%<br>No MT5 connection. Demo password kept only in this page memory; not stored or sent.`;
  renderBot();botTick();clearInterval(botTimer);botTimer=setInterval(botTick,15000);
 }
 function stopBot(showNote=true){botRunning=false;clearInterval(botTimer);botTimer=null;
  if(showNote)$("#botNote").textContent="Demo bot stopped. Open demo trades stay in the list until TP/SL is checked again.";
  renderBot()}
+$("#botPasswordToggle").onclick=()=>{const input=$("#botPassword"),show=input.type==="password";input.type=show?"text":"password";$("#botPasswordToggle").textContent=show?"🙈 Hide":"👁 Show";$("#botPasswordToggle").setAttribute("aria-label",show?"Hide demo password":"Show demo password");$("#botPasswordToggle").setAttribute("aria-pressed",String(show));input.focus()};
+window.addEventListener("beforeunload",()=>{$("#botPassword").value=""});
 $("#botStart").onclick=startBot;
 $("#botStop").onclick=()=>stopBot(true);
 $("#botMode").onchange=()=>{renderBotMode();if(botRunning)botTick()};
