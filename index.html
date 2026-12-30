@@ -241,9 +241,8 @@ input:disabled{opacity:.55}
 <section class="page" id="page-autobot">
   <div class="panel">
     <h3 style="margin-top:0;font-size:24px">Auto Bot</h3>
-    <p class="small" style="text-align:center;margin:0 0 6px" id="botServerStatus">Server not connected yet</p>
     <div class="botstatus off" id="botStatus">BOT OFF</div>
-    <p class="note" id="botNote">Enter your own email, broker and MT5 details, choose mode and pair, then Start. Or run a Backtest below.</p>
+    <p class="note" id="botNote">Server not connected yet</p>
     <div class="botgrid">
       <div class="full"><label>Email</label><input id="botEmail" type="email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false"></div>
       <div><label>Broker</label><input id="botBroker" placeholder="Example: XM" autocomplete="off"></div>
@@ -251,34 +250,29 @@ input:disabled{opacity:.55}
       <div><label>MT5 login ID</label><input id="botLogin" placeholder="Login ID" inputmode="numeric" autocomplete="off"></div>
       <div><label>MT5 password</label><div class="passwrap"><input id="botPassword" type="password" placeholder="Password" autocomplete="new-password" autocapitalize="none" spellcheck="false"><button type="button" class="pill" id="botPasswordToggle" aria-label="Show password" aria-pressed="false">👁 Show</button></div></div>
       <div class="full"><label>Strategy mode</label><select id="botMode">
-        <option value="SCALPING">Scalping — fast 1m entry</option>
-        <option value="SMC" selected>SMC — Smart Money Concepts</option>
-        <option value="ICT">ICT — Inner Circle Trader</option>
-      </select><div class="modebox" id="botModeInfo" style="margin-top:10px"></div></div>
+        <option value="SCALPING">Scalping</option>
+        <option value="SMC" selected>SMC</option>
+        <option value="ICT">ICT</option>
+      </select></div>
       <div><label>Pair</label><select id="botPair"><option value="GOLD">Gold</option><option value="US100">US100</option><option value="BTC" selected>BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></div>
       <div><label>Lot size</label><input id="botLot" type="number" value="0.01" min="0.01" step="0.01"></div>
-      <div><label>Risk % per trade</label><input id="botRisk" type="number" value="1" min="0.1" max="5" step="0.1"></div>
-      <div><label>Daily guard</label><input value="Stop after 2 SL hits" disabled></div>
     </div>
     <div class="row">
       <button class="cta" id="botStart" style="flex:1">▶ Start Bot</button>
       <button class="cta" id="botStop" style="flex:1;background:var(--red);color:#fff" disabled>■ Stop</button>
     </div>
   </div>
-  <div class="panel"><h3 style="margin-top:0">Bot status</h3><div id="botInfo" class="small">Bot is off.</div></div>
   <div class="panel"><h3 style="margin-top:0">Trades</h3><div id="botStats" class="small"></div><div id="botTrades"></div>
-  <button class="pill" id="botClear" style="margin-top:12px">Clear trades</button></div>
+</div>
   <div class="panel"><h3 style="margin-top:0">Backtest</h3>
-    <p class="note" id="btSummary"></p>
     <div class="botgrid">
       <div><label>Period</label><select id="btPeriod"><option value="1">Last 1 day</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></div>
-      <div><label>Uses</label><input value="Selected mode + pair above" disabled></div>
     </div>
     <button class="cta" id="btRun">▶ Run Backtest</button>
     <div class="btprog" id="btProg"><i id="btProgBar"></i></div>
-    <div id="btStatus" class="small">Historical candles, candle by candle. No future candle is used for a signal.</div>
+    <div id="btStatus" class="small"></div>
     <div id="btStats"></div><div id="btTrades"></div>
-    <p class="small">Data: Binance historical candles (Gold = PAXG proxy candles). Entry fills only when price touches the entry; if TP and SL hit in the same candle, SL counts first. No spread, fees or slippage. Past results do not guarantee future profit.</p>
+    <p class="small">Gold = PAXG proxy. No spread or fees.</p>
   </div>
 </section>
 <section class="page" id="page-guide">
@@ -292,7 +286,7 @@ input:disabled{opacity:.55}
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
   9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.<br>
   10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.<br>
-  11. Auto Bot: enter your own email, broker, MT5 server, login ID and password, choose Scalping, SMC or ICT and pair, then Start. Your password is never saved on this device. You can also run a Backtest to see historical results.<br>12. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
+  11. Auto Bot: enter your details, choose mode and pair, then Start.<br>12. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -660,33 +654,21 @@ function renderRecord(){const l=store("lx_record")||[];const today=l.filter(x=>n
    slash) when it is live. Empty = "Server not connected yet", no fake trades. */
 const LEVELX_SERVER_URL="";
 const BOT_MODES={
- SCALPING:{name:"Scalping",tf:"1m",trendTf:"5m",minScore:70,tpKey:"tp1",tpLabel:"TP1 (1R, fast exit)",btExpiry:15,btMaxHold:240,
-  style:"Fast in-and-out trades. Small target, quick exit, no holding through slow moves.",
-  rules:"1m entry only with 5m trend. Liquidity sweep first. Score 70+. One trade at a time. Daily guard after 2 SL.",
-  logic:"Entry: LevelX ENTRY on 1m near support/resistance, FVG or order block. SL beyond the level. TP is the first target."},
- SMC:{name:"SMC",tf:"5m",trendTf:"5m",minScore:60,tpKey:"tp2",tpLabel:"TP2 (2R)",btExpiry:12,btMaxHold:288,
-  style:"Smart Money Concepts: follow market structure, order blocks and fair value gaps.",
-  rules:"5m structure and trend. Liquidity sweep first. Entry at order block / FVG / support-resistance. Score 60+.",
-  logic:"Entry: sweep, then reaction from order block or FVG in trend direction. SL beyond the block. TP2 target."},
- ICT:{name:"ICT",tf:"15m",trendTf:"15m",minScore:75,tpKey:"tp3",tpLabel:"TP3 (3R, liquidity target)",btExpiry:8,btMaxHold:192,
-  style:"Inner Circle Trader style: liquidity raid, displacement, FVG and draw on liquidity.",
-  rules:"15m bias. Liquidity sweep is compulsory. Strong score 75+. Golden zone confluence preferred. Fewer, cleaner trades.",
-  logic:"Entry: liquidity taken, then FVG / order block reaction toward the next liquidity pool. SL beyond sweep. TP3 target."}};
+ SCALPING:{name:"Scalping",tf:"1m",trendTf:"5m",minScore:70,tpKey:"tp1",btExpiry:15,btMaxHold:240},
+ SMC:{name:"SMC",tf:"5m",trendTf:"5m",minScore:60,tpKey:"tp2",btExpiry:12,btMaxHold:288},
+ ICT:{name:"ICT",tf:"15m",trendTf:"15m",minScore:75,tpKey:"tp3",btExpiry:8,btMaxHold:192}};
 function botMode(){return BOT_MODES[$("#botMode").value]||BOT_MODES.SMC}
-function renderBotMode(){const m=botMode();$("#botModeInfo").innerHTML=
- `<b>${m.name}</b> · Timeframe ${m.tf} · Trend ${m.trendTf} · ${m.tpLabel}<br>${m.style}<br><b>Rules:</b> ${m.rules}<br><b>Entry logic:</b> ${m.logic}`}
 let botRunning=false,botTimer=null,botBusy=false,botLast="",botUserId="",botServerTrades=null;
 function botState(){return store("lx_autobot")||{trades:[]}}
 function botSave(x){store("lx_autobot",x)}
 function botFmt(v,pair){const sym=SYMBOLS.find(x=>x.id===pair);const d=sym?sym.dec:2;
  return v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
-function renderBot(){renderBotMode();
- $("#botServerStatus").textContent=LEVELX_SERVER_URL?"Server connected":"Server not connected yet";
+function renderBot(){
  const st=botState(),trades=botServerTrades||st.trades||[];
  $("#botStatus").textContent=botRunning?"BOT ON":"BOT OFF";
  $("#botStatus").className="botstatus "+(botRunning?"on":"off");
  $("#botStart").disabled=botRunning;$("#botStop").disabled=!botRunning;
- if(botLast)$("#botInfo").innerHTML=botLast;
+ $("#botNote").innerHTML=botLast||(LEVELX_SERVER_URL?"Server connected":"Server not connected yet");
  const done=trades.filter(x=>x.result!=="Open"),wins=done.filter(x=>x.result==="TP hit").length,loss=done.filter(x=>x.result==="SL hit").length;
  $("#botStats").textContent=`${trades.length} trades · ${done.length} closed · TP ${wins} · SL ${loss} · Win rate ${done.length?Math.round(wins/done.length*100):0}%`;
  $("#botTrades").innerHTML=trades.length?`<table><tr><th>Pair</th><th>Side</th><th>Entry / SL / TP</th><th>Result</th></tr>`+
@@ -694,7 +676,7 @@ function renderBot(){renderBotMode();
   <td style="color:${x.side==="LONG"?"var(--green)":"var(--red)"}"><b>${x.side}</b></td>
   <td>${botFmt(x.entry,x.pair)}<br><span class="small">SL ${botFmt(x.sl,x.pair)}<br>TP ${botFmt(x.tp,x.pair)}</span></td>
   <td><b>${esc(x.result)}</b></td></tr>`).join("")+"</table>":
-  `<p class="small">No trades yet. The bot only opens a trade when LevelX gives a clear ENTRY.</p>`;
+  `<p class="small">No trades yet.</p>`;
 }
 function botDailySL(trades){const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
  return trades.filter(x=>x.result==="SL hit"&&new Date(x.t).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"})===today).length}
@@ -710,17 +692,16 @@ async function botApi(path,opts={}){const r=await fetch(LEVELX_SERVER_URL+path,{
 function botSaveSettings(){ /* non-secret fields only — never the password */
  store("lx_autobot_settings",{email:$("#botEmail").value.trim(),broker:$("#botBroker").value.trim(),
   server:$("#botServer").value.trim(),login:$("#botLogin").value.trim(),mode:$("#botMode").value,
-  pair:$("#botPair").value,lot:$("#botLot").value,risk:$("#botRisk").value})}
+  pair:$("#botPair").value,lot:$("#botLot").value})}
 function botLoadSettings(){const x=store("lx_autobot_settings");if(!x)return;
  if(x.email)$("#botEmail").value=x.email;if(x.broker)$("#botBroker").value=x.broker;
  if(x.server)$("#botServer").value=x.server;if(x.login)$("#botLogin").value=x.login;
  if(x.mode)$("#botMode").value=x.mode;if(x.pair)$("#botPair").value=x.pair;
- if(x.lot)$("#botLot").value=x.lot;if(x.risk)$("#botRisk").value=x.risk}
+ if(x.lot)$("#botLot").value=x.lot}
 function botShowServerBot(bot){if(!bot)return;
  botRunning=bot.status==="running";
  if(Array.isArray(bot.trades))botServerTrades=bot.trades;
- botLast=`<b>${botRunning?"BOT ON":"BOT OFF"}</b> · ${esc(bot.pair||$("#botPair").value)} · ${esc(String(bot.mode||"").toUpperCase())} · Lot ${esc(bot.lot||"")}<br>${esc(bot.note||"")}<br><span class="small">Server status checked ${new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi"})} PKT · updates every 15 seconds.</span>`;
- $("#botNote").textContent=botRunning?"Bot is running on the server. Trades will appear in your MT5 app.":"Bot is off."}
+ botLast=`<b>${botRunning?"BOT ON":"BOT OFF"}</b> · ${esc(bot.pair||$("#botPair").value)} · ${esc(String(bot.mode||"").toUpperCase())} · Lot ${esc(bot.lot||"")}${bot.note?" · "+esc(bot.note):""}`}
 async function botPoll(){if(!LEVELX_SERVER_URL||!botUserId||botBusy)return;botBusy=true;
  try{const j=await botApi(`/api/bots/${botUserId}/status`);botShowServerBot(j.bot)}
  catch(e){botLast=`<b>WAIT</b> · Server status could not load.`}
@@ -729,21 +710,20 @@ async function startBot(){
  const email=$("#botEmail").value.trim(),broker=$("#botBroker").value.trim(),
   server=$("#botServer").value.trim(),login=$("#botLogin").value.trim();
  const passwordValue=$("#botPassword").value;
- const lot=parseFloat($("#botLot").value),risk=parseFloat($("#botRisk").value);
+ const lot=parseFloat($("#botLot").value);
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){$("#botNote").textContent="Please enter your email first.";$("#botEmail").focus();return}
  if(!broker||!server||!login){$("#botNote").textContent="Please enter your broker, MT5 server and login ID.";return}
  if(!passwordValue){$("#botNote").textContent="Please enter your MT5 password to start.";$("#botPassword").focus();return}
- if(!(lot>=0.01&&lot<=1)||!(risk>0&&risk<=5)){$("#botNote").textContent="Please use lot 0.01 to 1.00 and risk between 0.1% and 5%.";return}
+ if(!(lot>=0.01&&lot<=1)){$("#botNote").textContent="Please use lot 0.01 to 1.00.";return}
  botSaveSettings();
  if(!LEVELX_SERVER_URL){$("#botPassword").value="";
-  $("#botNote").textContent="Server not connected yet. Your details are ready — Start will work when the server is live.";
-  botLast="<b>Server not connected yet</b> · No trade was opened. Run a Backtest below to check the strategy.";
+  botLast="Server not connected yet";
   renderBot();return}
  botUserId=await botUserIdFor(email);
  $("#botStart").disabled=true;$("#botNote").textContent="Starting bot on the server…";
  try{const j=await botApi(`/api/bots/${botUserId}/start`,{method:"POST",body:JSON.stringify({
    email,broker,server,login,password:passwordValue,pair:$("#botPair").value,
-   mode:$("#botMode").value.toLowerCase(),lot,risk})});
+   mode:$("#botMode").value.toLowerCase(),lot})});
   botShowServerBot(j.bot);clearInterval(botTimer);botTimer=setInterval(botPoll,15000)}
  catch(e){botRunning=false;$("#botNote").textContent="Could not start: "+e.message}
  finally{$("#botPassword").value="";renderBot()}}
@@ -756,8 +736,7 @@ $("#botPasswordToggle").onclick=()=>{const input=$("#botPassword"),show=input.ty
 window.addEventListener("beforeunload",()=>{$("#botPassword").value=""});
 $("#botStart").onclick=startBot;
 $("#botStop").onclick=()=>stopBot(true);
-$("#botMode").onchange=()=>{renderBotMode();btSummaryText()};
-$("#botClear").onclick=()=>{if(botRunning)stopBot(false);botSave({trades:[]});botLast="Trades cleared.";renderBot()};
+$("#botMode").onchange=btSummaryText;
 renderBot();
 
 /* Backtest — historical candles only, no lookahead.
@@ -857,7 +836,7 @@ async function backtestCore(cs,trendCs,dailyCs,cfg,onProgress,isCancelled){
 let btRunning=false,btCancelled=false;
 function btSummaryText(){
  const pair=$("#botPair").value,mode=botMode(),days=$("#btPeriod").value;
- $("#btSummary").textContent=`${pair} · ${mode.name} ${mode.tf} · Last ${days} day${days==="1"?"":"s"}`;
+ if(!btRunning)$("#btStatus").textContent=`${pair} · ${mode.name} · Last ${days} day${days==="1"?"":"s"}`;
 }
 function btTime(t){return new Date(t).toLocaleString("en-GB",{timeZone:"Asia/Karachi",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false})+" PKT"}
 function renderBacktest(res,pair,mode,days,rangeText){
