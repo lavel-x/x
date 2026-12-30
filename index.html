@@ -236,12 +236,17 @@ input:disabled{opacity:.55}
     <h3 style="margin-top:0;font-size:24px">Auto Bot — Demo Test</h3>
     <div class="warnbox">Demo test only. This page does NOT connect to MT5 yet and does not place real trades.<br>Do not enter your real MT5 password.</div>
     <div class="botstatus off" id="botStatus">BOT OFF</div>
-    <p class="note" id="botNote">Fill the demo details, choose a pair, then press Start Demo Bot.</p>
+    <p class="note" id="botNote">Fill the demo details, choose strategy mode and pair, then press Start Demo Bot.</p>
     <div class="botgrid">
       <div><label>Broker</label><select id="botBroker"><option>XM</option><option>Exness</option><option>Other broker</option></select></div>
       <div><label>MT5 server</label><input id="botServer" placeholder="Example: XMGlobal-MT5" autocomplete="off"></div>
       <div><label>MT5 login ID (demo)</label><input id="botLogin" placeholder="Demo login ID" inputmode="numeric" autocomplete="off"></div>
       <div><label>MT5 password</label><input id="botPassword" type="password" placeholder="Demo test - do not enter real password yet" disabled autocomplete="off"></div>
+      <div class="full"><label>Strategy mode</label><select id="botMode">
+        <option value="SCALPING">Scalping — fast 1m entry</option>
+        <option value="SMC" selected>SMC — Smart Money Concepts</option>
+        <option value="ICT">ICT — Inner Circle Trader</option>
+      </select><div class="warnbox" id="botModeInfo" style="margin-top:10px"></div></div>
       <div><label>Pair</label><select id="botPair"><option value="GOLD">Gold</option><option value="US100">US100</option><option value="BTC" selected>BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></div>
       <div><label>Lot size</label><input id="botLot" type="number" value="0.01" min="0.01" step="0.01"></div>
       <div><label>Risk % per trade</label><input id="botRisk" type="number" value="1" min="0.1" max="5" step="0.1"></div>
@@ -612,12 +617,28 @@ function renderRecord(){const l=store("lx_record")||[];const today=l.filter(x=>n
 
 /* Auto Bot DEMO simulation — no MT5 connection, no password is collected/stored/sent.
    Uses the same analyze() ENTRY/WAIT gates as the chart. */
+const BOT_MODES={
+ SCALPING:{name:"Scalping",tf:"1m",trendTf:"5m",minScore:70,tpKey:"tp1",tpLabel:"TP1 (1R, fast exit)",
+  style:"Fast in-and-out trades. Small target, quick exit, no holding through slow moves.",
+  rules:"1m entry only with 5m trend. Liquidity sweep first. Score 70+. One trade at a time. Daily guard after 2 SL.",
+  logic:"Entry: LevelX ENTRY on 1m near support/resistance, FVG or order block. SL beyond the level. TP is the first target."},
+ SMC:{name:"SMC",tf:"5m",trendTf:"5m",minScore:60,tpKey:"tp2",tpLabel:"TP2 (2R)",
+  style:"Smart Money Concepts: follow market structure, order blocks and fair value gaps.",
+  rules:"5m structure and trend. Liquidity sweep first. Entry at order block / FVG / support-resistance. Score 60+.",
+  logic:"Entry: sweep, then reaction from order block or FVG in trend direction. SL beyond the block. TP2 target."},
+ ICT:{name:"ICT",tf:"15m",trendTf:"15m",minScore:75,tpKey:"tp3",tpLabel:"TP3 (3R, liquidity target)",
+  style:"Inner Circle Trader style: liquidity raid, displacement, FVG and draw on liquidity.",
+  rules:"15m bias. Liquidity sweep is compulsory. Strong score 75+. Golden zone confluence preferred. Fewer, cleaner trades.",
+  logic:"Entry: liquidity taken, then FVG / order block reaction toward the next liquidity pool. SL beyond sweep. TP3 target."}};
+function botMode(){return BOT_MODES[$("#botMode").value]||BOT_MODES.SMC}
+function renderBotMode(){const m=botMode();$("#botModeInfo").innerHTML=
+ `<b>${m.name}</b> · Timeframe ${m.tf} · Trend ${m.trendTf} · ${m.tpLabel}<br>${m.style}<br><b>Rules:</b> ${m.rules}<br><b>Entry logic:</b> ${m.logic}`}
 let botRunning=false,botTimer=null,botBusy=false,botLast="";
 function botState(){return store("lx_autobot")||{trades:[]}}
 function botSave(x){store("lx_autobot",x)}
 function botFmt(v,pair){const sym=SYMBOLS.find(x=>x.id===pair);const d=sym?sym.dec:2;
  return v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
-function renderBot(){
+function renderBot(){renderBotMode();
  const st=botState(),trades=st.trades||[];
  $("#botStatus").textContent=botRunning?"BOT ON — DEMO":"BOT OFF";
  $("#botStatus").className="botstatus "+(botRunning?"on":"off");
@@ -626,7 +647,7 @@ function renderBot(){
  const done=trades.filter(x=>x.result!=="Open"),wins=done.filter(x=>x.result==="TP hit").length,loss=done.filter(x=>x.result==="SL hit").length;
  $("#botStats").textContent=`${trades.length} demo trades · ${done.length} closed · TP ${wins} · SL ${loss} · Win rate ${done.length?Math.round(wins/done.length*100):0}%`;
  $("#botTrades").innerHTML=trades.length?`<table><tr><th>Pair</th><th>Side</th><th>Entry / SL / TP</th><th>Result</th></tr>`+
-  trades.slice(0,50).map(x=>`<tr><td>${esc(x.pair)}<br><span class="small">${new Date(x.t).toLocaleString("en-GB",{timeZone:"Asia/Karachi"})}<br>Lot ${esc(x.lot)} · Risk ${esc(x.risk)}%</span></td>
+  trades.slice(0,50).map(x=>`<tr><td>${esc(x.pair)}<br><span class="small">${new Date(x.t).toLocaleString("en-GB",{timeZone:"Asia/Karachi"})}<br>Lot ${esc(x.lot)} · Risk ${esc(x.risk)}% · ${esc(x.mode||"SMC")} ${esc(x.tf||"")}</span></td>
   <td style="color:${x.side==="LONG"?"var(--green)":"var(--red)"}"><b>${x.side}</b></td>
   <td>${botFmt(x.entry,x.pair)}<br><span class="small">SL ${botFmt(x.sl,x.pair)}<br>TP ${botFmt(x.tp,x.pair)}</span></td>
   <td><b>${esc(x.result)}</b></td></tr>`).join("")+"</table>":
@@ -642,8 +663,10 @@ async function botTick(){
   const sym=SYMBOLS.find(x=>x.id===pair);if(!sym||!sym.pair)throw new Error("pair");
   const ms=marketState(sym);
   if(!ms.open){botLast=`<b>MARKET CLOSED</b> · ${esc(closedNote(sym,ms))}`;renderBot();return}
-  const [cs,d]=await Promise.all([klines(sym.pair,"5m",200),klines(sym.pair,"1d",3)]);
-  const a=analyze(cs,d,{fx:!!sym.fx,trend5:trendOf(cs)}),price=a.price;
+  const mode=botMode();
+  const [cs,trendCs,d]=await Promise.all([klines(sym.pair,mode.tf,200),
+   mode.trendTf===mode.tf?Promise.resolve(null):klines(sym.pair,mode.trendTf,200),klines(sym.pair,"1d",3)]);
+  const a=analyze(cs,d,{fx:!!sym.fx,trend5:trendOf(trendCs||cs)}),price=a.price;
   const st=botState();st.trades=st.trades||[];let changed=false;
   st.trades.forEach(x=>{if(x.pair===pair&&x.result==="Open"){
    if(x.side==="LONG"){if(price>=x.tp){x.result="TP hit";changed=true}else if(price<=x.sl){x.result="SL hit";changed=true}}
@@ -655,13 +678,18 @@ async function botTick(){
   else if(open){action=`Demo trade is open: ${open.pair} ${open.side}. Waiting for TP or SL.`}
   else if(a.verdict.startsWith("ENTRY")){
    const plan=a.verdict==="ENTRY LONG"?a.long:a.short;
-   const trade={id:Date.now(),t:Date.now(),pair,side:plan.dir>0?"LONG":"SHORT",entry:plan.entry,sl:plan.sl,tp:plan.tp2,
+   const sweptDir=plan.dir>0?a.sweptDown:a.sweptUp;
+   const modeOk=plan.score>=mode.minScore&&($("#botMode").value!=="ICT"||sweptDir);
+   if(!modeOk){action=`${mode.name} mode WAIT: setup score ${plan.score}, this mode needs ${mode.minScore}+${$("#botMode").value==="ICT"?" and a liquidity sweep":""}. No demo trade opened.`}
+   else{
+   const trade={id:Date.now(),t:Date.now(),pair,side:plan.dir>0?"LONG":"SHORT",entry:plan.entry,sl:plan.sl,tp:plan[mode.tpKey],mode:mode.name,tf:mode.tf,
     lot:$("#botLot").value||"0.01",risk:$("#botRisk").value||"1",broker:$("#botBroker").value,server:$("#botServer").value.trim(),result:"Open"};
    st.trades.unshift(trade);changed=true;
-   action=`Demo trade opened by LevelX rules: ${pair} ${trade.side} at ${botFmt(trade.entry,pair)}. This is not an MT5 trade.`;
+   action=`Demo trade opened (${mode.name} ${mode.tf}): ${pair} ${trade.side} at ${botFmt(trade.entry,pair)}, target ${mode.tpLabel}. This is not an MT5 trade.`;
+   }
   }else action="No clear entry. Bot is waiting — WAIT is also a decision.";
   if(changed)botSave(st);
-  botLast=`<b>${esc(a.verdict)}</b> · ${esc(sym.name)} price ${botFmt(price,pair)} · Trend 5m ${a.trend5>0?"UP":a.trend5<0?"DOWN":"SIDEWAYS"} · Sweep ${a.bothSwept?"both sides":a.sweptDown?"below":a.sweptUp?"above":"none yet"}<br>${esc(a.note)}<br>${esc(action)}<br><span class="small">Checked ${new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi"})} PKT · checks every 15 seconds while this page stays open.</span>`;
+  botLast=`<b>${esc(mode.name)} ${esc(mode.tf)} · ${esc(a.verdict)}</b> · ${esc(sym.name)} price ${botFmt(price,pair)} · Trend 5m ${a.trend5>0?"UP":a.trend5<0?"DOWN":"SIDEWAYS"} · Sweep ${a.bothSwept?"both sides":a.sweptDown?"below":a.sweptUp?"above":"none yet"}<br>${esc(a.note)}<br>${esc(action)}<br><span class="small">Checked ${new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi"})} PKT · checks every 15 seconds while this page stays open.</span>`;
   $("#botNote").textContent=botRunning?"Demo bot is running in this browser only. Keep this page open for checks.":"Bot is off.";
  }catch(e){botLast=`<b>WAIT</b> · Live data could not load. No demo trade was opened.`}
  finally{botBusy=false;renderBot()}
@@ -671,7 +699,7 @@ function startBot(){
  if(!server||!login){$("#botNote").textContent="Please enter the demo MT5 server and demo login ID first. Do not enter a real password.";return}
  const lot=parseFloat($("#botLot").value),risk=parseFloat($("#botRisk").value);
  if(!(lot>=0.01)||!(risk>0&&risk<=5)){$("#botNote").textContent="Please use lot 0.01 or more and risk between 0.1% and 5%.";return}
- botRunning=true;botLast=`<b>Starting demo bot…</b> Broker ${esc($("#botBroker").value)} · Server ${esc(server)} · Pair ${esc($("#botPair").value)} · Lot ${esc($("#botLot").value)} · Risk ${esc($("#botRisk").value)}%<br>No MT5 connection. No password collected.`;
+ botRunning=true;botLast=`<b>Starting demo bot…</b> Broker ${esc($("#botBroker").value)} · Server ${esc(server)} · Mode ${esc(botMode().name)} ${esc(botMode().tf)} · Pair ${esc($("#botPair").value)} · Lot ${esc($("#botLot").value)} · Risk ${esc($("#botRisk").value)}%<br>No MT5 connection. No password collected.`;
  renderBot();botTick();clearInterval(botTimer);botTimer=setInterval(botTick,15000);
 }
 function stopBot(showNote=true){botRunning=false;clearInterval(botTimer);botTimer=null;
@@ -679,6 +707,7 @@ function stopBot(showNote=true){botRunning=false;clearInterval(botTimer);botTime
  renderBot()}
 $("#botStart").onclick=startBot;
 $("#botStop").onclick=()=>stopBot(true);
+$("#botMode").onchange=()=>{renderBotMode();if(botRunning)botTick()};
 $("#botClear").onclick=()=>{if(botRunning)stopBot(false);botSave({trades:[]});botLast="Demo trades cleared.";renderBot()};
 renderBot();
 
