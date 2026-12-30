@@ -168,6 +168,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
     <button class="pill on" id="emaBtn">EMA</button>
     <button class="pill" id="rsiBtn">RSI</button>
     <button class="pill" id="vwapBtn">VWAP</button>
+    <button class="pill on" id="fibBtn">Fib</button>
     <button class="pill" id="replayBtn">▶ Replay</button>
   </div>
   <div class="row" id="replayBar" style="margin-top:10px;display:none">
@@ -231,11 +232,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   3. Entry is one-sided: ENTRY LONG or ENTRY SHORT. WAIT means no clean entry. Gold, EURUSD, GBPUSD and Silver close on the weekend — MARKET CLOSED means no entry. Crypto is open 24/7.<br>
   4. Drag the chart, pinch or scroll to zoom. LONG / SHORT buttons show one box clearly.<br>
   5. “I took this trade” saves it in My Record and on the LevelX server.<br>
-  6. Replay: step through past candles one by one. EMA / RSI / VWAP buttons toggle indicators.<br>
+  6. Replay: step through past candles one by one. EMA / RSI / VWAP / Fib buttons toggle indicators. Fib = Fibonacci retracement; the 0.618–0.786 golden zone is highlighted.<br>
   7. Red banner = high-impact USD news within 30 minutes. Avoid entries then.<br>
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
   9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.<br>
-  10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.</p></div>
+  10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.<br>
+  11. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -262,7 +264,7 @@ const SYMBOLS=[
  {id:"SILVER",name:"Silver",pair:null,src:"Spot XAG · price only",dec:2,fx:true}];
 let cur=SYMBOLS[1], tf="5m", sideView="BOTH", candles=[], daily=[], analysis=null;
 let view={end:0,count:90,pMin:0,pMax:0}, cross=null, showVol=true, lastVerdict="", alarmOn=false;
-let showEMA=true,showRSI=false,showVWAP=false,replay=null,spotGold=null,spotSilver=null,lastTgKey="",trend5m=0;
+let showEMA=true,showRSI=false,showVWAP=false,showFib=true,replay=null,spotGold=null,spotSilver=null,lastTgKey="",trend5m=0;
 const fmt=(v,d)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d??cur.dec,maximumFractionDigits:d??cur.dec});
 const store=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||"null"):localStorage.setItem(k,JSON.stringify(v));
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -359,6 +361,18 @@ function analyze(cs,dailyCs,opts){opts=opts||{};
  const eqh=equal(swingsH),eql=equal(swingsL);
  let sweptUp=false,sweptDown=false;
  cs.slice(-14).forEach(c=>{if(eqh&&c.h>eqh&&c.c<eqh)sweptUp=true;if(eql&&c.l<eql&&c.c>eql)sweptDown=true});
+ /* Fibonacci retracement from the recent swing leg (same swings as levels).
+    Leg up (low then high): level = high - ratio*range, so swing 3500-3600 gives
+    Fib 0.618 = 3600 - 0.618*100 = 3538.2. Leg down mirrors from the low. */
+ const fibWin=120;
+ const fh=swingsH.filter(x=>x.i>=n-fibWin),fl=swingsL.filter(x=>x.i>=n-fibWin);
+ const fibHi=fh.length?fh.reduce((a,b)=>b.p>a.p?b:a):{i:n-1,p:price+atr};
+ const fibLo=fl.length?fl.reduce((a,b)=>b.p<a.p?b:a):{i:n-1,p:price-atr};
+ const fibUp=fibLo.i<=fibHi.i,fibRange=Math.max(fibHi.p-fibLo.p,atr*.1);
+ const fibLevels=[0.236,0.382,0.5,0.618,0.786].map(r=>({r,p:fibUp?fibHi.p-r*fibRange:fibLo.p+r*fibRange}));
+ const g618=fibLevels[3].p,g786=fibLevels[4].p;
+ const fib={hi:fibHi.p,lo:fibLo.p,hiI:fibHi.i,loI:fibLo.i,up:fibUp,levels:fibLevels,
+  golden:{top:Math.max(g618,g786),bot:Math.min(g618,g786)}};
  const pd=dailyCs.length>1?dailyCs[dailyCs.length-2]:null,td=dailyCs[dailyCs.length-1];
  const trend=e20[n-1]>e50[n-1]&&price>e20[n-1]?1:e20[n-1]<e50[n-1]&&price<e20[n-1]?-1:0;
  function plan(dir){
@@ -371,9 +385,24 @@ function analyze(cs,dailyCs,opts){opts=opts||{};
    if(trend<0)why.push("trend down");if(sweptUp)why.push("liquidity taken above");if(fvgBear)why.push("bearish FVG");if(obBear)why.push("order block");if(nearRes)why.push("resistance "+nearRes.touches+"x");}
   const risk=Math.abs(entry-sl);
   const dist=Math.abs(price-entry)/atr;
-  let score=35+(trend===dir?20:trend===-dir?-25:0)+Math.min(20,why.length*5)+(dist<.6?20:dist<1.2?10:0);
+  const whyCount=why.length;
+  /* Fib confluence: small bonus only — sweep/trend/session gates still decide ENTRY */
+  const fibNear=fib.levels.reduce((a,b)=>Math.abs(b.p-entry)<Math.abs(a.p-entry)?b:a);
+  const fibGolden=entry>=fib.golden.bot-atr*.15&&entry<=fib.golden.top+atr*.15;
+  const fibAlignPts=[nearSup&&nearSup.p,nearRes&&nearRes.p,
+   fvgBull&&(fvgBull.top+fvgBull.bot)/2,fvgBear&&(fvgBear.top+fvgBear.bot)/2,
+   obBull&&(obBull.top+obBull.bot)/2,obBear&&(obBear.top+obBear.bot)/2].filter(x=>x!=null);
+  const fibAlign=fib.levels.some(f=>fibAlignPts.some(x=>Math.abs(f.p-x)<atr*.3)&&Math.abs(f.p-entry)<atr*.6);
+  let fibBonus=0;
+  if(fibGolden){fibBonus+=6;why.push("Fib golden zone")}
+  else if((fibNear.r===0.618||fibNear.r===0.786)&&Math.abs(fibNear.p-entry)<atr*.35){fibBonus+=5;why.push("Fib "+fibNear.r)}
+  if(fibAlign){fibBonus+=4;why.push("Fib confluence")}
+  fibBonus=Math.min(8,fibBonus);
+  let score=35+(trend===dir?20:trend===-dir?-25:0)+Math.min(20,whyCount*5)+(dist<.6?20:dist<1.2?10:0);
+  /* Fib bonus alone must never manufacture the perfect-95 no-sweep bypass */
+  score=score>=95?95:Math.min(94,score+fibBonus);
   score=Math.max(5,Math.min(95,Math.round(score)));
-  return{dir,entry,sl,tp1:entry+dir*risk,tp2:entry+dir*risk*2,tp3:entry+dir*risk*3,rr:2,score,why:why.join(" · ")||"level reaction",dist};
+  return{dir,entry,sl,tp1:entry+dir*risk,tp2:entry+dir*risk*2,tp3:entry+dir*risk*3,rr:2,score,why:why.join(" · ")||"level reaction",dist,fibNear,fibGolden,fibBonus};
  }
  const long=plan(1),short=plan(-1);
  let verdict="WAIT",note="No clean entry yet. Wait for price to reach a level.";
@@ -400,7 +429,7 @@ function analyze(cs,dailyCs,opts){opts=opts||{};
  else if((trend5<0&&long.dist<.55&&long.score>=60)||(trend5>0&&short.dist<.55&&short.score>=60)){
   note="5m trend is "+(trend5>0?"UP":"DOWN")+" — no entry against the trend."}
  return{price,atr,trend,e20,e50,swingsH,swingsL,res,sup,nearRes,nearSup,fvgBull,fvgBear,obBull,obBear,eqh,eql,sweptUp,sweptDown,bothSwept,
-  pdh:pd?pd.h:null,pdl:pd?pd.l:null,cdh:td?td.h:null,cdl:td?td.l:null,long,short,verdict,note,trend5,session:sess,slowFx,minScore};
+  pdh:pd?pd.h:null,pdl:pd?pd.l:null,cdh:td?td.h:null,cdl:td?td.l:null,fib,long,short,verdict,note,trend5,session:sess,slowFx,minScore};
 }
 /* home */
 async function loadHome(){
@@ -456,6 +485,7 @@ function planHTML(p,title,small){
  <div class="kv"><span>TP2</span><b>${fmt(p.tp2)}</b></div>
  <div class="kv"><span>TP3</span><b>${fmt(p.tp3)}</b></div>
  <div class="kv"><span>RR</span><b>1:${p.rr}</b></div>
+ <div class="kv"><span>Fib</span><b>${p.fibGolden?"Golden zone ✓":"near "+p.fibNear.r+" @ "+fmt(p.fibNear.p)}</b></div>
  <div class="kv"><span>Score</span><b>${p.score}/100</b></div>
  <div class="scorebar"><i style="width:${p.score}%"></i></div>
  <div class="why">Why: ${p.why}.<br>Invalid if candle closes beyond ${fmt(p.sl)}.</div>`;
@@ -486,6 +516,7 @@ function renderSetup(){
  if(guard&&ms.open)$("#verdictNote").textContent+=" Daily guard: 2 SL hits today — stop for today.";
  const t5=a.trend5!=null?a.trend5:a.trend,sess=a.session||sessionState();
  $("#ruleInfo").innerHTML=`Trend 5m: ${t5>0?"UP":t5<0?"DOWN":"SIDEWAYS"} · Sweep: ${a.bothSwept?"both sides":a.sweptDown?"below ✓":a.sweptUp?"above ✓":"none yet"} · Session: ${sess.name} · ${sess.pkt} PKT`+
+  `<br>Fib: nearest ${A.fibNear.r} @ ${fmt(A.fibNear.p)} · ${A.fibGolden?"Entry in golden zone (0.618–0.786) ✓":"Entry not in golden zone"}`+
   (a.slowFx?`<br><span class="warn">Slow session — London/New York is better (entry needs score 90+)</span>`:"")+
   (guard?`<br><span class="warn">Daily guard ON — stop trading today</span>`:"");
  const can=ms.open&&a.verdict.startsWith("ENTRY")&&!guard;
@@ -497,6 +528,7 @@ function renderSetup(){
  const L=(n,x)=>x?`<tr><td>${n}</td><td><b>${fmt(x)}</b></td></tr>`:"";
  $("#levelsBox").innerHTML=`<table>${L("Resistance",a.nearRes&&a.nearRes.p)}${L("Support",a.nearSup&&a.nearSup.p)}${L("PDH",a.pdh)}${L("PDL",a.pdl)}${L("Day High",a.cdh)}${L("Day Low",a.cdl)}${L("EQH liquidity",a.eqh)}${L("EQL liquidity",a.eql)}
  <tr><td>Trend (${tf})</td><td><b>${a.trend>0?"Up":a.trend<0?"Down":"Sideways"}</b></td></tr>
+ ${a.fib?a.fib.levels.map(f=>`<tr><td>Fib ${f.r}${f.r===0.618||f.r===0.786?" (golden)":""}</td><td><b>${fmt(f.p)}</b></td></tr>`).join(""):""}
  <tr><td>Swept</td><td><b>${a.bothSwept?"Both sides":a.sweptUp?"Above":a.sweptDown?"Below":"—"}</b></td></tr></table>
  <p>Score = confluence only, not a guarantee. Signals save on this device.</p>`;
  riskCalc();sessionInfo();
@@ -578,6 +610,21 @@ function draw(){
  line(a.pdh,"#f0b90b","PDH",[5,4]);line(a.pdl,"#f0b90b","PDL",[5,4]);
  line(a.cdh,"#3b82f6","Day High",[2,3]);line(a.cdl,"#3b82f6","Day Low",[2,3]);
  line(a.eqh,"#a855f7","EQH",[7,4]);line(a.eql,"#a855f7","EQL",[7,4]);
+ /* Fibonacci retracement: thin/subtle, anchored to price; golden zone highlighted */
+ if(showFib&&a.fib){
+  const gy1=Y(a.fib.golden.top),gy2=Y(a.fib.golden.bot);
+  if(gy2>0&&gy1<plotH){ctx.fillStyle="rgba(240,185,11,.12)";
+   ctx.fillRect(0,Math.max(0,gy1),plotW,Math.min(plotH,gy2)-Math.max(0,gy1))}
+  ctx.font="10px system-ui";
+  a.fib.levels.forEach(f=>{const y=Y(f.p);if(y<0||y>plotH)return;
+   const gold=f.r===0.618||f.r===0.786;
+   ctx.strokeStyle=gold?"rgba(240,185,11,.75)":"rgba(168,85,247,.45)";
+   ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(plotW,y);ctx.stroke();ctx.setLineDash([]);
+   const label="Fib "+f.r+" "+fmt(f.p),w=ctx.measureText(label).width+10;
+   ctx.fillStyle=gold?"rgba(240,185,11,.85)":"rgba(168,85,247,.65)";
+   ctx.fillRect(plotW-w-2,y-8,w,16);ctx.fillStyle="#111";ctx.fillText(label,plotW-w+3,y)});
+  if(gy2>0&&gy1<plotH){ctx.fillStyle=C.text;ctx.fillText("Golden zone",6,Math.max(9,Math.min(plotH-9,(gy1+gy2)/2)))}
+  ctx.font="11px system-ui"}
  /* long/short boxes: separate columns, never stacked */
  function box(p,x0,x1){const yE=Y(p.entry),yS=Y(p.sl),yT=Y(p.tp2);
   ctx.fillStyle=p.dir>0?"rgba(14,203,129,.24)":"rgba(246,70,93,.24)";ctx.fillRect(x0,Math.min(yE,yT),x1-x0,Math.abs(yT-yE));
@@ -658,6 +705,7 @@ cv.addEventListener("touchend",()=>pinch=null);
 $("#emaBtn").onclick=e=>{showEMA=!showEMA;e.target.classList.toggle("on",showEMA);draw()};
 $("#rsiBtn").onclick=e=>{showRSI=!showRSI;e.target.classList.toggle("on",showRSI);draw()};
 $("#vwapBtn").onclick=e=>{showVWAP=!showVWAP;e.target.classList.toggle("on",showVWAP);draw()};
+$("#fibBtn").onclick=e=>{showFib=!showFib;e.target.classList.toggle("on",showFib);draw()};
 /* replay */
 $("#replayBtn").onclick=()=>{if(replay||candles.length<80)return;
  replay={all:candles,idx:candles.length-50,timer:null};candles=replay.all.slice(0,replay.idx);
