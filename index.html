@@ -65,6 +65,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
 .loginbox{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px}
 .small{font-size:12px;color:var(--muted);line-height:1.55}
 .newsbar{display:none;background:#7f1d1d;color:#fff;padding:11px 16px;font-weight:800;text-align:center;font-size:14px}.newsbar.on{display:block}
+.botgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.botgrid .full{grid-column:1/-1}
+.botstatus{font-size:30px;font-weight:950;text-align:center;padding:10px}.botstatus.on{color:var(--green)}.botstatus.off{color:var(--muted)}
+.warnbox{background:rgba(240,185,11,.14);border:1px solid var(--accent);border-radius:14px;padding:13px;line-height:1.55;font-weight:700}
+input:disabled{opacity:.55}
+@media(max-width:640px){.botgrid{grid-template-columns:1fr}.botstatus{font-size:34px}nav button{font-size:11.5px}}
 .scorebar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:6px}.scorebar i{display:block;height:100%;background:var(--accent)}
 /* mobile clarity: big readable setup, large touch targets, no overflow */
 @media(max-width:640px){
@@ -226,6 +231,34 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <label>CallMeBot API key</label><input id="waKey" placeholder="Your API key" autocomplete="off">
   <div class="row" style="margin-top:12px"><button class="pill" id="waSave">Save</button><button class="pill" id="waTest">Send test</button><span class="small" id="waMsg"></span></div></div>
 </section>
+<section class="page" id="page-autobot">
+  <div class="panel">
+    <h3 style="margin-top:0;font-size:24px">Auto Bot — Demo Test</h3>
+    <div class="warnbox">Demo test only. This page does NOT connect to MT5 yet and does not place real trades.<br>Do not enter your real MT5 password.</div>
+    <div class="botstatus off" id="botStatus">BOT OFF</div>
+    <p class="note" id="botNote">Fill the demo details, choose a pair, then press Start Demo Bot.</p>
+    <div class="botgrid">
+      <div><label>Broker</label><select id="botBroker"><option>XM</option><option>Exness</option><option>Other broker</option></select></div>
+      <div><label>MT5 server</label><input id="botServer" placeholder="Example: XMGlobal-MT5" autocomplete="off"></div>
+      <div><label>MT5 login ID (demo)</label><input id="botLogin" placeholder="Demo login ID" inputmode="numeric" autocomplete="off"></div>
+      <div><label>MT5 password</label><input id="botPassword" type="password" placeholder="Demo test - do not enter real password yet" disabled autocomplete="off"></div>
+      <div><label>Pair</label><select id="botPair"><option value="GOLD">Gold</option><option value="US100">US100</option><option value="BTC" selected>BTC</option><option value="ETH">ETH</option><option value="SOL">SOL</option></select></div>
+      <div><label>Lot size</label><input id="botLot" type="number" value="0.01" min="0.01" step="0.01"></div>
+      <div><label>Risk % per trade</label><input id="botRisk" type="number" value="1" min="0.1" max="5" step="0.1"></div>
+      <div><label>Daily guard</label><input value="Stop after 2 SL hits" disabled></div>
+    </div>
+    <p class="small"><b>Password safety:</b> the password box is disabled in this demo. LevelX does not store or send any MT5 password. Never send your MT5 password in chat. A real connection will only be added after demo testing and a secure server design.</p>
+    <p class="small">US100 is listed for the future MT5 connection. LevelX has no live US100 feed yet, so the demo bot will show WAIT / no data for US100 instead of inventing a price.</p>
+    <div class="row">
+      <button class="cta" id="botStart" style="flex:1">▶ Start Demo Bot</button>
+      <button class="cta" id="botStop" style="flex:1;background:var(--red);color:#fff" disabled>■ Stop</button>
+    </div>
+  </div>
+  <div class="panel"><h3 style="margin-top:0">Demo bot status</h3><div id="botInfo" class="small">Bot is off.</div></div>
+  <div class="panel"><h3 style="margin-top:0">Demo trades</h3><div id="botStats" class="small"></div><div id="botTrades"></div>
+  <button class="pill" id="botClear" style="margin-top:12px">Clear demo trades</button></div>
+  <p class="small" style="text-align:center;margin-top:14px">Educational tool, not financial advice. Demo results do not guarantee real profit.</p>
+</section>
 <section class="page" id="page-guide">
   <div class="panel"><h3 style="margin-top:0">Guide</h3>
   <p class="small">1. Pick a symbol on Home.<br>2. Chart auto-draws support, resistance, FVG, order blocks and liquidity.<br>
@@ -237,7 +270,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
   9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.<br>
   10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.<br>
-  11. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
+  11. Auto Bot is a DEMO simulation only. It does not connect to MT5 and never asks for your real password.<br>12. Fibonacci: entry near the 0.618–0.786 golden zone gets a small confluence bonus. It never replaces the sweep, trend or session rules.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -248,6 +281,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <button data-page="signals">◈<br>Signals</button>
   <button data-page="record">☰<br>My Record</button>
   <button data-page="admin">⚙<br>Admin</button>
+  <button data-page="autobot">▶<br>Auto Bot</button>
   <button data-page="guide">?<br>Guide</button>
 </nav>
 <script>
@@ -324,7 +358,7 @@ $("#logoutBtn").onclick=()=>{localStorage.removeItem("lx_user");checkLogin()};
 checkLogin();{const u=store("lx_user");if(u)sbUser(u.name)}
 
 /* navigation */
-function showPage(p){$$(".page").forEach(x=>x.classList.toggle("on",x.id==="page-"+p));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="chart"){resize();draw()}if(p==="signals")renderSignals();if(p==="record")renderRecord();if(p==="admin")renderAdmin();window.scrollTo(0,0)}
+function showPage(p){$$(".page").forEach(x=>x.classList.toggle("on",x.id==="page-"+p));$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===p));if(p==="chart"){resize();draw()}if(p==="signals")renderSignals();if(p==="record")renderRecord();if(p==="admin")renderAdmin();if(p==="autobot")renderBot();window.scrollTo(0,0)}
 $$("nav button").forEach(b=>b.onclick=()=>showPage(b.dataset.page));
 
 /* data */
@@ -574,6 +608,79 @@ window.closeEntry=id=>{const list=store("lx_record")||[];const x=list.find(y=>y.
 function renderSignals(){const l=store("lx_signals")||[];$("#signalStats").textContent=statsHTML(l);$("#signalList").innerHTML=listHTML(l,false)}
 function renderRecord(){const l=store("lx_record")||[];const today=l.filter(x=>new Date(x.t).toDateString()===new Date().toDateString()).length;
  $("#recordStats").textContent=`Today: ${today} entries · `+statsHTML(l);$("#recordList").innerHTML=listHTML(l,true)}
+
+
+/* Auto Bot DEMO simulation — no MT5 connection, no password is collected/stored/sent.
+   Uses the same analyze() ENTRY/WAIT gates as the chart. */
+let botRunning=false,botTimer=null,botBusy=false,botLast="";
+function botState(){return store("lx_autobot")||{trades:[]}}
+function botSave(x){store("lx_autobot",x)}
+function botFmt(v,pair){const sym=SYMBOLS.find(x=>x.id===pair);const d=sym?sym.dec:2;
+ return v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}
+function renderBot(){
+ const st=botState(),trades=st.trades||[];
+ $("#botStatus").textContent=botRunning?"BOT ON — DEMO":"BOT OFF";
+ $("#botStatus").className="botstatus "+(botRunning?"on":"off");
+ $("#botStart").disabled=botRunning;$("#botStop").disabled=!botRunning;
+ if(botLast)$("#botInfo").innerHTML=botLast;
+ const done=trades.filter(x=>x.result!=="Open"),wins=done.filter(x=>x.result==="TP hit").length,loss=done.filter(x=>x.result==="SL hit").length;
+ $("#botStats").textContent=`${trades.length} demo trades · ${done.length} closed · TP ${wins} · SL ${loss} · Win rate ${done.length?Math.round(wins/done.length*100):0}%`;
+ $("#botTrades").innerHTML=trades.length?`<table><tr><th>Pair</th><th>Side</th><th>Entry / SL / TP</th><th>Result</th></tr>`+
+  trades.slice(0,50).map(x=>`<tr><td>${esc(x.pair)}<br><span class="small">${new Date(x.t).toLocaleString("en-GB",{timeZone:"Asia/Karachi"})}<br>Lot ${esc(x.lot)} · Risk ${esc(x.risk)}%</span></td>
+  <td style="color:${x.side==="LONG"?"var(--green)":"var(--red)"}"><b>${x.side}</b></td>
+  <td>${botFmt(x.entry,x.pair)}<br><span class="small">SL ${botFmt(x.sl,x.pair)}<br>TP ${botFmt(x.tp,x.pair)}</span></td>
+  <td><b>${esc(x.result)}</b></td></tr>`).join("")+"</table>":
+  `<p class="small">No demo trades yet. The bot only opens a demo trade when LevelX gives a clear ENTRY.</p>`;
+}
+function botDailySL(trades){const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
+ return trades.filter(x=>x.result==="SL hit"&&new Date(x.t).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"})===today).length}
+async function botTick(){
+ if(!botRunning||botBusy)return;botBusy=true;
+ const pair=$("#botPair").value;
+ try{
+  if(pair==="US100"){botLast=`<b>WAIT</b> · US100 live feed is not connected in LevelX yet. No price is invented and no demo trade is opened.`;renderBot();return}
+  const sym=SYMBOLS.find(x=>x.id===pair);if(!sym||!sym.pair)throw new Error("pair");
+  const ms=marketState(sym);
+  if(!ms.open){botLast=`<b>MARKET CLOSED</b> · ${esc(closedNote(sym,ms))}`;renderBot();return}
+  const [cs,d]=await Promise.all([klines(sym.pair,"5m",200),klines(sym.pair,"1d",3)]);
+  const a=analyze(cs,d,{fx:!!sym.fx,trend5:trendOf(cs)}),price=a.price;
+  const st=botState();st.trades=st.trades||[];let changed=false;
+  st.trades.forEach(x=>{if(x.pair===pair&&x.result==="Open"){
+   if(x.side==="LONG"){if(price>=x.tp){x.result="TP hit";changed=true}else if(price<=x.sl){x.result="SL hit";changed=true}}
+   else{if(price<=x.tp){x.result="TP hit";changed=true}else if(price>=x.sl){x.result="SL hit";changed=true}}}});
+  const open=st.trades.find(x=>x.result==="Open");
+  const guard=botDailySL(st.trades)>=2;
+  let action="";
+  if(guard){action="Daily guard ON — 2 SL hits today, bot will not open a new demo trade.";stopBot(false)}
+  else if(open){action=`Demo trade is open: ${open.pair} ${open.side}. Waiting for TP or SL.`}
+  else if(a.verdict.startsWith("ENTRY")){
+   const plan=a.verdict==="ENTRY LONG"?a.long:a.short;
+   const trade={id:Date.now(),t:Date.now(),pair,side:plan.dir>0?"LONG":"SHORT",entry:plan.entry,sl:plan.sl,tp:plan.tp2,
+    lot:$("#botLot").value||"0.01",risk:$("#botRisk").value||"1",broker:$("#botBroker").value,server:$("#botServer").value.trim(),result:"Open"};
+   st.trades.unshift(trade);changed=true;
+   action=`Demo trade opened by LevelX rules: ${pair} ${trade.side} at ${botFmt(trade.entry,pair)}. This is not an MT5 trade.`;
+  }else action="No clear entry. Bot is waiting — WAIT is also a decision.";
+  if(changed)botSave(st);
+  botLast=`<b>${esc(a.verdict)}</b> · ${esc(sym.name)} price ${botFmt(price,pair)} · Trend 5m ${a.trend5>0?"UP":a.trend5<0?"DOWN":"SIDEWAYS"} · Sweep ${a.bothSwept?"both sides":a.sweptDown?"below":a.sweptUp?"above":"none yet"}<br>${esc(a.note)}<br>${esc(action)}<br><span class="small">Checked ${new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi"})} PKT · checks every 15 seconds while this page stays open.</span>`;
+  $("#botNote").textContent=botRunning?"Demo bot is running in this browser only. Keep this page open for checks.":"Bot is off.";
+ }catch(e){botLast=`<b>WAIT</b> · Live data could not load. No demo trade was opened.`}
+ finally{botBusy=false;renderBot()}
+}
+function startBot(){
+ const server=$("#botServer").value.trim(),login=$("#botLogin").value.trim();
+ if(!server||!login){$("#botNote").textContent="Please enter the demo MT5 server and demo login ID first. Do not enter a real password.";return}
+ const lot=parseFloat($("#botLot").value),risk=parseFloat($("#botRisk").value);
+ if(!(lot>=0.01)||!(risk>0&&risk<=5)){$("#botNote").textContent="Please use lot 0.01 or more and risk between 0.1% and 5%.";return}
+ botRunning=true;botLast=`<b>Starting demo bot…</b> Broker ${esc($("#botBroker").value)} · Server ${esc(server)} · Pair ${esc($("#botPair").value)} · Lot ${esc($("#botLot").value)} · Risk ${esc($("#botRisk").value)}%<br>No MT5 connection. No password collected.`;
+ renderBot();botTick();clearInterval(botTimer);botTimer=setInterval(botTick,15000);
+}
+function stopBot(showNote=true){botRunning=false;clearInterval(botTimer);botTimer=null;
+ if(showNote)$("#botNote").textContent="Demo bot stopped. Open demo trades stay in the list until TP/SL is checked again.";
+ renderBot()}
+$("#botStart").onclick=startBot;
+$("#botStop").onclick=()=>stopBot(true);
+$("#botClear").onclick=()=>{if(botRunning)stopBot(false);botSave({trades:[]});botLast="Demo trades cleared.";renderBot()};
+renderBot();
 
 /* chart drawing — all drawings anchored in price/time */
 const cv=$("#chart"),ctx=cv.getContext("2d");
