@@ -39,6 +39,8 @@ canvas{display:block;width:100%;height:520px;touch-action:none;cursor:grab}
 .live{color:var(--green)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
 .verdict{font-size:34px;font-weight:950;letter-spacing:.4px;text-align:center;padding:8px}
+.rules{text-align:center;font-weight:800;font-size:15px;margin:6px 0 2px;line-height:1.5}
+.rules .warn{color:var(--red)}
 .verdict.long{color:var(--green)}.verdict.short{color:var(--red)}.verdict.wait{color:var(--accent)}
 .note{text-align:center;color:var(--muted);font-size:14px;margin:2px 0 12px}
 .plans{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
@@ -178,6 +180,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   <div class="panel" id="setupPanel">
     <div class="verdict wait" id="verdict">WAIT</div>
     <div class="note" id="verdictNote">Loading live chart…</div>
+    <div class="rules" id="ruleInfo"></div>
     <div class="plans">
       <div class="plan" id="planA"></div>
       <div class="plan dim" id="planB"></div>
@@ -231,7 +234,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:22px 14px;lin
   6. Replay: step through past candles one by one. EMA / RSI / VWAP buttons toggle indicators.<br>
   7. Red banner = high-impact USD news within 30 minutes. Avoid entries then.<br>
   8. Telegram and/or WhatsApp alerts (Admin page) work while this site is open. Set one or both.<br>
-  9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.</p></div>
+  9. Your name and entries are saved on the LevelX server. The owner can see all users and the daily record in Admin.<br>
+  10. Entry rules: liquidity sweep first, 5m trend must confirm, slow Asia session needs a stronger setup for Gold/FX. Daily guard stops entries after 2 SL hits in a day.</p></div>
 </section>
 <footer>Educational tool, not financial advice.<br>Data: Binance · Gold spot: gold-api.com · Gold chart: PAXG proxy · News: ForexFactory · Times in PKT</footer>
 </main>
@@ -258,7 +262,7 @@ const SYMBOLS=[
  {id:"SILVER",name:"Silver",pair:null,src:"Spot XAG · price only",dec:2,fx:true}];
 let cur=SYMBOLS[1], tf="5m", sideView="BOTH", candles=[], daily=[], analysis=null;
 let view={end:0,count:90,pMin:0,pMax:0}, cross=null, showVol=true, lastVerdict="", alarmOn=false;
-let showEMA=true,showRSI=false,showVWAP=false,replay=null,spotGold=null,spotSilver=null,lastTgKey="";
+let showEMA=true,showRSI=false,showVWAP=false,replay=null,spotGold=null,spotSilver=null,lastTgKey="",trend5m=0;
 const fmt=(v,d)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:d??cur.dec,maximumFractionDigits:d??cur.dec});
 const store=(k,v)=>v===undefined?JSON.parse(localStorage.getItem(k)||"null"):localStorage.setItem(k,JSON.stringify(v));
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -330,7 +334,13 @@ async function ticker(pair){const j=await api(`/api/v3/ticker/price?symbol=${pai
 
 /* analysis */
 function ema(a,n){const k=2/(n+1);let e=a[0];return a.map(v=>e=v*k+e*(1-k))}
-function analyze(cs,dailyCs){
+function sessionState(now){now=now||new Date();const h=now.getUTCHours();
+ const lon=h>=8&&h<17,ny=h>=13&&h<22,asia=!lon&&!ny;
+ return{name:lon&&ny?"London + New York":lon?"London":ny?"New York":"Asia",slow:asia,
+  pkt:now.toLocaleTimeString("en-US",{timeZone:"Asia/Karachi",hour:"numeric",minute:"2-digit",hour12:true})}}
+function trendOf(cs){const cl=cs.map(c=>c.c),e20=ema(cl,20),e50=ema(cl,50),n=cs.length,price=cl[n-1];
+ return e20[n-1]>e50[n-1]&&price>e20[n-1]?1:e20[n-1]<e50[n-1]&&price<e20[n-1]?-1:0}
+function analyze(cs,dailyCs,opts){opts=opts||{};
  const n=cs.length,price=cs[n-1].c,closes=cs.map(c=>c.c);
  const e20=ema(closes,20),e50=ema(closes,50);
  let atr=0;for(let i=n-14;i<n;i++)atr+=Math.max(cs[i].h-cs[i].l,Math.abs(cs[i].h-cs[i-1].c),Math.abs(cs[i].l-cs[i-1].c));atr/=14;
@@ -368,12 +378,29 @@ function analyze(cs,dailyCs){
  const long=plan(1),short=plan(-1);
  let verdict="WAIT",note="No clean entry yet. Wait for price to reach a level.";
  const bothSwept=sweptUp&&sweptDown;
+ /* strategy rules: 1) liquidity sweep first (or perfect score 95 confluence)
+    2) 5m trend gates entry (sideways needs sweep + score>=75)
+    3) slow Asia session raises the bar for Gold/FX (score>=90); crypto unaffected */
+ const trend5=opts.trend5!=null?opts.trend5:trend;
+ const sess=sessionState(opts.now),slowFx=!!opts.fx&&sess.slow&&!opts.replay;
+ const minScore=slowFx?90:60;
+ function qualifies(pl,dir,sweptDir){
+  if(pl.dist>=.55||pl.score<minScore)return false;
+  if(!sweptDir&&pl.score<95)return false;
+  if(trend5===dir)return true;
+  return trend5===0&&sweptDir&&pl.score>=75}
+ const qLong=qualifies(long,1,sweptDown),qShort=qualifies(short,-1,sweptUp);
  if(bothSwept){note="Both sides swept — no clear direction. Confirm next: candle closes beyond the range, or a retest holds."}
- else if(long.dist<.55&&long.score>=60&&trend>=0&&!(short.dist<.55&&short.score>long.score&&trend<=0)){verdict="ENTRY LONG";note="Long setup at level. One-sided entry."}
- else if(short.dist<.55&&short.score>=60&&trend<=0){verdict="ENTRY SHORT";note="Short setup at level. One-sided entry."}
- else if(Math.abs(e20[n-1]-e50[n-1])<atr*.08){verdict="NO TRADE";note="Sideways market. No clean setup."}
+ else if(qLong&&(!qShort||long.score>=short.score)){verdict="ENTRY LONG";note="Long setup: sweep done, trend confirm. One-sided entry."}
+ else if(qShort){verdict="ENTRY SHORT";note="Short setup: sweep done, trend confirm. One-sided entry."}
+ else if(!sweptUp&&!sweptDown){note="No liquidity sweep yet — wait for price to take highs/lows first."}
+ else if(slowFx&&((long.dist<.55&&long.score>=60&&trend5>=0)||(short.dist<.55&&short.score>=60&&trend5<=0))){
+  note="Slow session — London/New York is better. Entry needs score 90+ now."}
+ else if(trend5===0){verdict="NO TRADE";note="Sideways 5m trend. Entry only after a strong sweep and reclaim."}
+ else if((trend5<0&&long.dist<.55&&long.score>=60)||(trend5>0&&short.dist<.55&&short.score>=60)){
+  note="5m trend is "+(trend5>0?"UP":"DOWN")+" — no entry against the trend."}
  return{price,atr,trend,e20,e50,swingsH,swingsL,res,sup,nearRes,nearSup,fvgBull,fvgBear,obBull,obBear,eqh,eql,sweptUp,sweptDown,bothSwept,
-  pdh:pd?pd.h:null,pdl:pd?pd.l:null,cdh:td?td.h:null,cdl:td?td.l:null,long,short,verdict,note};
+  pdh:pd?pd.h:null,pdl:pd?pd.l:null,cdh:td?td.h:null,cdl:td?td.l:null,long,short,verdict,note,trend5,session:sess,slowFx,minScore};
 }
 /* home */
 async function loadHome(){
@@ -382,7 +409,7 @@ async function loadHome(){
  for(const s of SYMBOLS){try{
   if(!s.pair){const j=await(await fetch("https://api.gold-api.com/price/XAG")).json();spotSilver=j.price;
    $("#hp-"+s.id).textContent=fmt(j.price,s.dec);$("#hc-"+s.id).textContent=marketState(s).open?"SPOT · NO CHART":"CLOSED";continue}
-  const[cs,d]=await Promise.all([klines(s.pair,"5m",200),klines(s.pair,"1d",3)]);const a=analyze(cs,d);
+  const[cs,d]=await Promise.all([klines(s.pair,"5m",200),klines(s.pair,"1d",3)]);const a=analyze(cs,d,{fx:!!s.fx,trend5:trendOf(cs)});
   let disp=a.price;
   if(s.id==="GOLD"){try{const j=await(await fetch("https://api.gold-api.com/price/XAU")).json();if(j.price){spotGold=j.price;disp=j.price}}catch(e){}}
   $("#hp-"+s.id).textContent=fmt(disp,s.dec);const chip=$("#hc-"+s.id),ms=marketState(s);
@@ -401,8 +428,10 @@ function syncPills(){
 $$(".bigbtn").forEach(b=>b.onclick=()=>{sideView=b.dataset.side;$$(".bigbtn").forEach(x=>x.classList.toggle("on",x===b));draw();renderSetup()});
 async function loadChart(){
  $("#legend").textContent="Loading "+cur.name+"…";
- try{[candles,daily]=await Promise.all([klines(cur.pair,tf,300),klines(cur.pair,"1d",3)]);
-  analysis=analyze(candles,daily);resetView();renderSetup();draw();saveSignal();
+ try{const cs5p=tf==="5m"?null:klines(cur.pair,"5m",200);
+  [candles,daily]=await Promise.all([klines(cur.pair,tf,300),klines(cur.pair,"1d",3)]);
+  trend5m=trendOf(cs5p?await cs5p:candles);
+  analysis=analyze(candles,daily,{fx:!!cur.fx,trend5:trend5m});resetView();renderSetup();draw();saveSignal();
  }catch(e){$("#legend").textContent="Data offline — check internet";$("#verdictNote").textContent="Live data could not load."}
 }
 function resetView(){view.count=90;view.end=candles.length+8;centerPrice()}
@@ -434,9 +463,13 @@ function planHTML(p,title,small){
 function chosenPlan(){if(!analysis)return null;
  if(analysis.verdict==="ENTRY LONG")return analysis.long;
  if(analysis.verdict==="ENTRY SHORT")return analysis.short;
- if(analysis.trend>0)return analysis.long;
- if(analysis.trend<0)return analysis.short;
+ const t5=analysis.trend5!=null?analysis.trend5:analysis.trend;
+ if(t5>0)return analysis.long;
+ if(t5<0)return analysis.short;
  return analysis.long.score>analysis.short.score?analysis.long:analysis.short.score>analysis.long.score?analysis.short:(analysis.e20[analysis.e20.length-1]>=analysis.e50[analysis.e50.length-1]?analysis.long:analysis.short)}
+function dailyGuard(){const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"});
+ const list=store("lx_record")||[];
+ return list.filter(x=>x.result==="SL hit"&&new Date(x.t).toLocaleDateString("en-CA",{timeZone:"Asia/Karachi"})===today).length>=2}
 function renderSetup(){
  if(!analysis)return;const a=analysis,v=$("#verdict");
  const ms=replay?{open:true}:marketState(cur);   /* replay is historical, live gate does not apply */
@@ -449,9 +482,15 @@ function renderSetup(){
  $("#planA").innerHTML=planHTML(A,"Plan A",false);$("#planB").innerHTML=planHTML(B,"Plan B",true);
  $("#planA").classList.toggle("dim",!ms.open||(sideView!=="BOTH"&&((sideView==="LONG")!==(A.dir>0))));
  $("#planB").classList.toggle("dim",true);
- const can=ms.open&&a.verdict.startsWith("ENTRY");
+ const guard=!replay&&dailyGuard();
+ if(guard&&ms.open)$("#verdictNote").textContent+=" Daily guard: 2 SL hits today — stop for today.";
+ const t5=a.trend5!=null?a.trend5:a.trend,sess=a.session||sessionState();
+ $("#ruleInfo").innerHTML=`Trend 5m: ${t5>0?"UP":t5<0?"DOWN":"SIDEWAYS"} · Sweep: ${a.bothSwept?"both sides":a.sweptDown?"below ✓":a.sweptUp?"above ✓":"none yet"} · Session: ${sess.name} · ${sess.pkt} PKT`+
+  (a.slowFx?`<br><span class="warn">Slow session — London/New York is better (entry needs score 90+)</span>`:"")+
+  (guard?`<br><span class="warn">Daily guard ON — stop trading today</span>`:"");
+ const can=ms.open&&a.verdict.startsWith("ENTRY")&&!guard;
  $("#takeBtn").disabled=!can;
- $("#takeBtn").textContent=can?"I took this trade":ms.open?"No Entry — WAIT":"Market Closed";
+ $("#takeBtn").textContent=can?"I took this trade":!ms.open?"Market Closed":guard?"Daily guard — stop today":"No Entry — WAIT";
  if(can&&lastVerdict&&!lastVerdict.startsWith("ENTRY"))sendAlerts(a,A);
  if(alarmOn&&can&&lastVerdict&&!lastVerdict.startsWith("ENTRY")){beep();if("Notification"in window&&Notification.permission==="granted")new Notification("LevelX "+a.verdict,{body:cur.name+" entry "+fmt(A.entry)})}
  lastVerdict=ms.open?a.verdict:"MARKET CLOSED";
@@ -463,8 +502,8 @@ function renderSetup(){
  riskCalc();sessionInfo();
 }
 function beep(){try{const ctx=new(window.AudioContext||window.webkitAudioContext)(),o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=.12;o.start();o.stop(ctx.currentTime+.35)}catch(e){}}
-function sessionInfo(){const h=new Date().getUTCHours();const lon=h>=8&&h<17,ny=h>=13&&h<22;
- $("#sessionInfo").textContent=`London ${lon?"open":"closed"} · New York ${ny?"open":"closed"} · PKT ${new Date().toLocaleTimeString("en-GB",{timeZone:"Asia/Karachi",hour:"2-digit",minute:"2-digit"})}`}
+function sessionInfo(){const s=sessionState();
+ $("#sessionInfo").textContent=`Session: ${s.name} · ${s.pkt} PKT`}
 function riskCalc(){const A=chosenPlan();if(!A)return;const bal=+$("#riskBal").value||0,pct=+$("#riskPct").value||0,risk=bal*pct/100,dist=Math.abs(A.entry-A.sl);
  $("#riskOut").textContent=`Risk $${risk.toFixed(2)} · size ≈ ${dist?(risk/dist).toFixed(4):"—"} units (check your broker lot value before trading).`}
 $("#riskBal").oninput=riskCalc;$("#riskPct").oninput=riskCalc;
@@ -475,7 +514,7 @@ $("#waShareBtn").onclick=()=>{const A=chosenPlan();if(!A||!analysis)return;
  window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank")}
 
 /* signals + record (device local) */
-function saveSignal(){if(!analysis||!analysis.verdict.startsWith("ENTRY"))return;
+function saveSignal(){if(!analysis||!analysis.verdict.startsWith("ENTRY")||dailyGuard())return;
  if(!replay&&!marketState(cur).open)return;const A=chosenPlan();
  const id=cur.id+"-"+tf+"-"+candles[candles.length-1].t+"-"+(A.dir>0?"L":"S");
  const list=store("lx_signals")||[];if(list.find(x=>x.id===id))return;
@@ -622,10 +661,10 @@ $("#vwapBtn").onclick=e=>{showVWAP=!showVWAP;e.target.classList.toggle("on",show
 /* replay */
 $("#replayBtn").onclick=()=>{if(replay||candles.length<80)return;
  replay={all:candles,idx:candles.length-50,timer:null};candles=replay.all.slice(0,replay.idx);
- analysis=analyze(candles,daily);$("#replayBar").style.display="flex";resetView();renderSetup();draw();repInfo()};
+ analysis=analyze(candles,daily,{fx:!!cur.fx,trend5:trendOf(candles),replay:true});$("#replayBar").style.display="flex";resetView();renderSetup();draw();repInfo()};
 function repInfo(){$("#repInfo").textContent=replay?`Replay candle ${replay.idx}/${replay.all.length} · future hidden`:""}
 function repStep(){if(!replay||replay.idx>=replay.all.length)return;replay.idx++;candles=replay.all.slice(0,replay.idx);
- analysis=analyze(candles,daily);view.end=candles.length+8;renderSetup();draw();repInfo()}
+ analysis=analyze(candles,daily,{fx:!!cur.fx,trend5:trendOf(candles),replay:true});view.end=candles.length+8;renderSetup();draw();repInfo()}
 $("#repStep").onclick=repStep;
 $("#repPlay").onclick=e=>{if(!replay)return;if(replay.timer){clearInterval(replay.timer);replay.timer=null;e.target.textContent="Play"}
  else{replay.timer=setInterval(()=>{repStep();if(replay.idx>=replay.all.length)$("#repPlay").click()},700);e.target.textContent="Pause"}};
@@ -705,7 +744,7 @@ $("#installBtn").onclick=async()=>{if(deferredInstall){deferredInstall.prompt();
 /* live updates */
 setInterval(async()=>{if(!candles.length||replay)return;try{const p=await ticker(cur.pair);const last=candles[candles.length-1];
  last.c=p;last.h=Math.max(last.h,p);last.l=Math.min(last.l,p);
- analysis=analyze(candles,daily);if(marketState(cur).open)updateOutcomes(cur.id,p);renderSetup();draw()}catch(e){}},2500);
+ analysis=analyze(candles,daily,{fx:!!cur.fx,trend5:trend5m});if(marketState(cur).open)updateOutcomes(cur.id,p);renderSetup();draw()}catch(e){}},2500);
 setInterval(()=>{if(replay)return;if($("#page-chart").classList.contains("on"))loadChart();loadHome()},60000);
 
 /* init */
